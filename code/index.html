@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>The Unsolved Mystery — CID Case Files</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#05080d; --panel:rgba(10,14,22,0.82); --border:rgba(245,158,11,0.24); }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:#e2e8f0; font-family:'Inter',sans-serif; user-select:none; touch-action:none; }
+    .font-horror { font-family:'Cinzel',serif; }
+    .font-mono-cid { font-family:'JetBrains Mono',monospace; }
+    #stage-wrapper { position:fixed; inset:0; width:100vw; height:100vh; overflow:hidden; z-index:0; }
+    #haveli-2d-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; transition:transform 0.2s ease-out; }
+    #three-3d-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; z-index:2; cursor:grab; background:transparent; }
+    #three-3d-canvas:active { cursor:grabbing; }
+    .horror-vignette { position:absolute; inset:0; z-index:3; pointer-events:none; background:radial-gradient(circle at 50% 45%, rgba(0,0,0,0) 35%, rgba(4,6,12,0.65) 85%, rgba(2,4,8,0.92) 100%); }
+    .dossier-panel { background:var(--panel); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid var(--border); box-shadow:0 12px 36px rgba(0,0,0,0.65); }
+    .btn-horror-primary { background:linear-gradient(135deg,#991b1b 0%,#dc2626 50%,#b45309 100%); border:1px solid rgba(251,191,36,0.55); box-shadow:0 0 20px rgba(220,38,38,0.5); transition:transform 0.15s,filter 0.15s; }
+    .btn-horror-primary:hover:not(:disabled) { transform:translateY(-1px); filter:brightness(1.08); }
+    .btn-horror-download { background:linear-gradient(135deg,#0f766e 0%,#0284c7 60%,#1d4ed8 100%); border:1px solid rgba(125,211,252,0.55); box-shadow:0 0 18px rgba(2,132,199,0.5); }
+    .btn-horror-locked { background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border:1px solid rgba(148,163,184,0.25); }
+    .btn-cid-tool { background:rgba(15,23,42,0.85); border:1px solid rgba(148,163,184,0.25); transition:all 0.15s; }
+    .btn-cid-tool:hover { border-color:rgba(245,158,11,0.65); background:rgba(30,41,59,0.94); }
+    .story-card { transition:all 0.18s; border:1px solid rgba(148,163,184,0.16); background:rgba(15,23,42,0.64); }
+    .story-card.selected { border-color:#f59e0b; background:linear-gradient(135deg,rgba(127,29,29,0.45),rgba(15,23,42,0.92)); box-shadow:0 0 14px rgba(245,158,11,0.28); }
+    .custom-scroll::-webkit-scrollbar { width:5px; height:5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background:rgba(245,158,11,0.45); border-radius:999px; }
+    .gta-subtitle { text-shadow:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 3px 10px #000; }
+    @keyframes phoneShake { 0%,100%{transform:translate(0,0)} 25%{transform:translate(-2px,1px)} 50%{transform:translate(2px,-1px)} 75%{transform:translate(-1px,-1px)} }
+    .phone-ring-anim { animation:phoneShake 0.4s infinite; }
+    .modal-overlay { background:rgba(2,5,10,0.84); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+    .termination-paper { background:linear-gradient(180deg,#1b1614 0%,#110d0c 100%); border:1px solid rgba(220,38,38,0.55); box-shadow:0 0 42px rgba(185,28,28,0.35); }
+    .parchment-paper { background:linear-gradient(180deg,#2a2117 0%,#1b150e 100%); border:1px solid rgba(245,158,11,0.5); box-shadow:0 0 42px rgba(0,0,0,0.85); }
+    .touch-joystick-base { width:116px; height:116px; border-radius:9999px; background:rgba(15,23,42,0.68); border:2px solid rgba(245,158,11,0.42); position:relative; touch-action:none; }
+    .touch-joystick-knob { width:46px; height:46px; border-radius:9999px; background:linear-gradient(135deg,#f59e0b,#b45309); border:2px solid #fef3c7; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; }
+    .touch-action-btn { width:50px; height:50px; border-radius:9999px; background:rgba(10,15,25,0.8); border:1.5px solid rgba(245,158,11,0.45); display:flex; align-items:center; justify-content:center; color:#fde68a; font-weight:700; font-size:10px; touch-action:none; }
+    .touch-action-btn:active,.touch-action-btn.active-btn { transform:scale(0.92); background:rgba(217,119,6,0.55); border-color:#fbbf24; }
+    #crosshair { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:25; pointer-events:none; width:14px; height:14px; border:2px solid rgba(255,255,255,0.75); border-radius:9999px; transition:all 0.12s; }
+    #crosshair.target-active { width:20px; height:20px; border-color:#f59e0b; box-shadow:0 0 10px rgba(245,158,11,0.85); }
+    .inv-slot { background:rgba(15,23,42,0.85); border:1.5px solid rgba(148,163,184,0.28); transition:all 0.15s; }
+    .inv-slot:hover { border-color:#f59e0b; background:rgba(30,41,59,0.95); }
+    .inv-slot.main-hand { border-color:#f59e0b; background:linear-gradient(135deg,rgba(180,83,9,0.3),rgba(15,23,42,0.92)); }
+  </style>
+</head>
+<body>
+  <div id="stage-wrapper">
+    <canvas id="haveli-2d-canvas"></canvas>
+    <canvas id="three-3d-canvas"></canvas>
+    <div class="horror-vignette"></div>
+  </div>
+
+  <div id="lobby-ui" class="relative z-10 flex flex-col justify-between w-full h-full p-2.5 sm:p-4 md:p-6 pointer-events-none">
+    <header class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="dossier-panel rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-3">
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-500/20 to-red-900/50 border border-amber-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/><circle cx="12" cy="11" r="3"/><path d="M12 14v3"/></svg>
+        </div>
+        <div>
+          <h1 class="font-horror text-sm sm:text-lg md:text-2xl font-black tracking-wider text-amber-100 leading-tight">THE UNSOLVED MYSTERY</h1>
+          <div class="flex items-center gap-2 text-[10px] sm:text-xs font-mono-cid text-slate-400">
+            <span class="text-amber-400 font-semibold">INSPECTOR ADITYA</span>
+            <span>•</span>
+            <span id="hud-progress-text">SOLVED: 0 / 20</span>
+            <span class="hidden sm:inline">•</span>
+            <span id="hud-cdn-badge" class="hidden sm:inline text-sky-400">CDN READY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-audio-toggle" class="btn-cid-tool rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 cursor-pointer flex items-center gap-1.5">
+          <span id="audio-label">Sound: OFF</span>
+        </button>
+        <button id="btn-open-rewards" class="btn-cid-tool rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-300 cursor-pointer flex items-center gap-1.5">
+          <span>CID Gear</span>
+          <span id="hud-gear-count" class="font-mono-cid text-[11px] bg-amber-500/20 px-1.5 py-0.5 rounded text-amber-200">0</span>
+        </button>
+        <button id="btn-open-settings" class="btn-cid-tool rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 cursor-pointer">Settings</button>
+      </div>
+    </header>
+
+    <div class="hidden md:flex items-center justify-center pointer-events-none my-auto">
+      <div class="bg-slate-950/50 border border-slate-700/40 rounded-full px-3.5 py-1 text-[11px] font-mono-cid text-slate-400">
+        Drag to rotate • Wind: <span id="hud-wind-state" class="text-amber-300">Breeze</span> • Graphics: <span id="hud-gfx-badge" class="text-sky-300">HIGH</span> • <span id="hud-fps-counter">60</span> FPS
+      </div>
+    </div>
+
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 w-full pointer-events-none">
+      <section class="dossier-panel rounded-2xl p-3 w-full md:w-80 lg:w-96 pointer-events-auto flex flex-col max-h-36 sm:max-h-44 md:max-h-[56vh]">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <h2 class="font-horror text-xs sm:text-sm font-bold tracking-wider text-amber-200 uppercase">Case Files (Parts 1 – 20)</h2>
+          <span id="manifest-version-label" class="font-mono-cid text-[10px] text-slate-400">v1.0.0</span>
+        </div>
+        <div id="story-list-container" class="custom-scroll flex md:flex-col gap-2 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto pb-1 md:pb-0"></div>
+      </section>
+
+      <section class="dossier-panel rounded-2xl p-4 sm:p-5 w-full md:w-[380px] pointer-events-auto flex flex-col gap-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span id="detail-part-tag" class="font-mono-cid text-[11px] font-semibold px-2 py-0.5 rounded bg-red-950/80 border border-red-500/40 text-red-300">PART 01 / 20</span>
+              <span id="detail-version-tag" class="font-mono-cid text-[11px] text-slate-400">v1.0.0</span>
+            </div>
+            <h3 id="detail-title" class="font-horror text-base sm:text-xl font-bold text-amber-100">The Unknown Case</h3>
+          </div>
+          <span id="detail-status-pill" class="font-mono-cid text-[10px] uppercase px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 shrink-0">Active</span>
+        </div>
+
+        <p id="detail-briefing" class="text-xs sm:text-sm text-slate-300 leading-relaxed">Begin your shift inside the CID Police Station cabin. Answer the dispatch call to begin.</p>
+
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5 flex flex-col gap-1 text-[11px] font-mono-cid">
+          <div class="flex justify-between"><span class="text-slate-400">Base 3D Assets:</span><span id="cache-base-status" class="text-amber-400">Needs Download</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Story Pack:</span><span id="cache-part-status" class="text-sky-400">Needs Download</span></div>
+        </div>
+
+        <div id="download-progress-box" class="hidden flex-col gap-1.5">
+          <div class="flex justify-between text-[11px] font-mono-cid">
+            <span id="download-step-label" class="text-sky-300 truncate pr-2">Downloading...</span>
+            <span id="download-percent-label" class="text-amber-300 font-semibold">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+            <div id="download-bar-fill" class="h-full w-0 bg-gradient-to-r from-sky-500 via-amber-400 to-red-500 transition-all duration-150"></div>
+          </div>
+        </div>
+
+        <button id="btn-main-action" class="btn-horror-primary w-full rounded-xl py-3 px-5 flex items-center justify-center gap-2 font-horror text-sm sm:text-base font-bold tracking-widest text-white uppercase cursor-pointer">
+          <span id="btn-main-text">DOWNLOAD ASSETS</span>
+        </button>
+      </section>
+    </div>
+  </div>
+
+  <div id="game-hud" class="fixed inset-0 z-20 hidden flex-col justify-between p-2.5 sm:p-4 pointer-events-none">
+    <div id="crosshair" class="hidden"></div>
+
+    <div class="flex items-start justify-between gap-2 w-full">
+      <div class="flex flex-col gap-2 max-w-md pointer-events-auto">
+        <div class="dossier-panel rounded-xl px-3.5 py-2">
+          <div class="flex items-center justify-between gap-3 mb-1">
+            <span class="font-mono-cid text-[10px] uppercase text-red-400 font-bold">HP</span>
+            <span id="hud-hp-text" class="font-mono-cid text-[11px] text-white font-bold">100 / 100</span>
+          </div>
+          <div class="w-44 sm:w-56 h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-red-600 to-emerald-500 transition-all duration-200" style="width:100%"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono-cid text-slate-300">
+            <span>Stance: <b id="hud-stance" class="text-amber-300">STANDING</b></span>
+            <span>Anim: <b id="hud-anim" class="text-sky-300">IDLE</b></span>
+          </div>
+        </div>
+
+        <div class="dossier-panel rounded-xl px-3.5 py-2">
+          <span class="font-mono-cid text-[10px] uppercase tracking-wider text-amber-400">Objective</span>
+          <p id="game-objective-text" class="text-xs sm:text-sm font-medium text-slate-100 mt-0.5 leading-snug">Wait in the Police Station cabin...</p>
+          <div id="game-distance-readout" class="hidden font-mono-cid text-[10px] text-sky-300 mt-1">Thakur Haveli: -- m</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end gap-2 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <div class="dossier-panel rounded-xl px-3 py-1.5 text-right">
+            <div class="font-mono-cid text-[9px] uppercase text-amber-400">Main Hand [X Drop]</div>
+            <div id="hud-mainhand-name" class="text-xs font-bold text-white">Empty</div>
+          </div>
+          <button id="btn-hud-inv" class="btn-cid-tool rounded-xl px-3 py-2 text-xs font-mono-cid text-amber-300 cursor-pointer">BAG [E]</button>
+          <button id="btn-game-settings" class="btn-cid-tool rounded-xl px-3 py-2 text-xs text-slate-200 cursor-pointer">Settings</button>
+        </div>
+
+        <div class="hidden lg:flex flex-wrap justify-end gap-x-2.5 gap-y-0.5 bg-slate-950/75 border border-slate-700/60 rounded-xl px-3 py-1.5 font-mono-cid text-[10px] text-slate-300 max-w-lg">
+          <span>WASD:Move</span><span>R:Sprint</span><span>C:Crouch</span><span>SPACE:Jump</span><span>E:Inventory</span><span>Q:Pick</span><span>Z:Read</span><span>X:Drop</span><span>F:Use/Unlock</span><span>T:Torch</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="interact-prompt" class="hidden fixed left-1/2 top-[56%] -translate-x-1/2 z-30 pointer-events-none">
+      <div class="dossier-panel rounded-full px-4 py-1.5 text-xs font-mono-cid text-amber-200 border border-amber-400/60 shadow-lg">
+        <span id="interact-prompt-text">[Q] Pick Up</span>
+      </div>
+    </div>
+
+    <div id="gta-phone-box" class="hidden fixed right-4 bottom-24 sm:right-6 z-30 pointer-events-auto">
+      <div id="gta-phone-shell" class="w-60 sm:w-64 rounded-3xl bg-slate-950/95 border-2 border-slate-600/80 shadow-2xl p-4 flex flex-col items-center text-center phone-ring-anim">
+        <div class="w-12 h-1 rounded-full bg-slate-700 mb-3"></div>
+        <div class="text-[10px] font-mono-cid uppercase tracking-widest text-emerald-400 mb-2 animate-pulse" id="phone-state-badge">INCOMING CID CALL</div>
+        <div id="phone-caller-name" class="font-bold text-sm text-white">Senior Officer Vikram</div>
+        <div id="phone-caller-sub" class="text-[11px] font-mono-cid text-slate-400 mb-4">CID Headquarters</div>
+        <div id="phone-ring-actions" class="grid grid-cols-2 gap-2.5 w-full">
+          <button id="btn-call-accept" class="rounded-xl py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase cursor-pointer">Accept [E]</button>
+          <button id="btn-call-decline" class="rounded-xl py-2.5 bg-red-700 hover:bg-red-600 text-white font-bold text-xs uppercase cursor-pointer">Decline [X]</button>
+        </div>
+        <div id="phone-live-status" class="hidden w-full flex-col items-center gap-1">
+          <div class="font-mono-cid text-xs text-emerald-400">CONNECTED • <span id="phone-call-timer">00:00</span></div>
+          <div class="text-[10px] text-slate-400">Press [SPACE] or tap subtitle</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="case-choice-box" class="hidden fixed inset-x-0 bottom-28 sm:bottom-24 z-30 flex justify-center px-4 pointer-events-none">
+      <div class="dossier-panel rounded-2xl p-4 sm:p-5 max-w-md w-full text-center pointer-events-auto border border-amber-400/50">
+        <div class="font-mono-cid text-[10px] uppercase tracking-widest text-amber-400 mb-1">CID Dispatch Order</div>
+        <h3 id="case-choice-prompt" class="font-horror text-base sm:text-lg font-bold text-white mb-4">Accept The Unknown Case Investigation?</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btn-case-accept" class="rounded-xl py-3 bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/50 text-white font-horror text-xs sm:text-sm font-bold uppercase cursor-pointer">Accept Case [1]</button>
+          <button id="btn-case-reject" class="rounded-xl py-3 bg-red-800 hover:bg-red-700 border border-red-400/50 text-white font-horror text-xs sm:text-sm font-bold uppercase cursor-pointer">Reject Case [2]</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gta-subtitle-wrap" class="hidden fixed inset-x-0 bottom-4 sm:bottom-7 z-30 flex justify-center px-4 pointer-events-auto cursor-pointer">
+      <div class="max-w-3xl text-center px-4 py-2 rounded-xl bg-black/45">
+        <span id="gta-sub-speaker" class="gta-subtitle font-bold text-amber-300 text-sm sm:text-base md:text-lg mr-1.5">Senior Officer:</span>
+        <span id="gta-sub-text" class="gta-subtitle text-white text-sm sm:text-base md:text-lg font-medium"></span>
+      </div>
+    </div>
+
+    <div id="mobile-touch-controls" class="hidden fixed inset-x-0 bottom-3 px-3 sm:px-6 z-20 flex items-end justify-between pointer-events-none">
+      <div id="joystick-zone" class="touch-joystick-base pointer-events-auto">
+        <div id="joystick-knob" class="touch-joystick-knob"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 pointer-events-auto">
+        <button id="touch-btn-pick" class="touch-action-btn">PICK Q</button>
+        <button id="touch-btn-use" class="touch-action-btn">USE F</button>
+        <button id="touch-btn-read" class="touch-action-btn">READ Z</button>
+        <button id="touch-btn-drop" class="touch-action-btn">DROP X</button>
+        <button id="touch-btn-crouch" class="touch-action-btn">CROUCH</button>
+        <button id="touch-btn-sprint" class="touch-action-btn">RUN R</button>
+        <button id="touch-btn-torch" class="touch-action-btn">TORCH</button>
+        <button id="touch-btn-inv" class="touch-action-btn">BAG E</button>
+        <button id="touch-btn-jump" class="touch-action-btn">JUMP</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-inventory" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-lg w-full p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-700/60">
+        <div>
+          <h3 class="font-horror text-lg font-bold text-amber-100">CID INVENTORY</h3>
+          <p class="text-[11px] font-mono-cid text-slate-400">8 Bag Slots + 1 Main Hand • Click slot to equip • [X] Drops Main Hand</p>
+        </div>
+        <button id="btn-close-inventory" class="btn-cid-tool rounded-lg px-2.5 py-1 text-xs text-slate-300 cursor-pointer">Close [E]</button>
+      </div>
+
+      <div class="mb-4">
+        <div class="text-[11px] font-mono-cid uppercase text-amber-400 mb-1.5">Main Hand Slot</div>
+        <div id="inv-mainhand-slot" class="inv-slot main-hand rounded-xl p-3 flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <div id="inv-mh-title" class="text-sm font-bold text-amber-100">Empty</div>
+            <div id="inv-mh-desc" class="text-[11px] text-slate-400">Select an item below to equip in Main Hand.</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btn-inv-read-mh" class="hidden rounded-lg px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold cursor-pointer">Read [Z]</button>
+            <button id="btn-inv-drop-mh" class="hidden rounded-lg px-2.5 py-1.5 bg-red-700 hover:bg-red-600 text-white text-[11px] font-bold cursor-pointer">Drop [X]</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-[11px] font-mono-cid uppercase text-slate-400 mb-1.5">Bag Slots (1 – 8)</div>
+      <div id="inv-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+    </div>
+  </div>
+
+  <div id="modal-letter" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="parchment-paper rounded-2xl max-w-md w-full p-6">
+      <div class="font-mono-cid text-[10px] uppercase tracking-widest text-amber-400 mb-1">CID EVIDENCE DOCUMENT</div>
+      <h3 id="letter-modal-title" class="font-horror text-xl font-bold text-amber-100 border-b border-amber-500/30 pb-2 mb-3">Letter</h3>
+      <p id="letter-modal-body" class="text-sm text-amber-50/90 leading-relaxed whitespace-pre-line font-mono-cid mb-5"></p>
+      <button id="btn-close-letter" class="btn-horror-primary w-full rounded-xl py-2.5 font-horror text-sm font-bold text-white uppercase cursor-pointer">Close Letter [Z]</button>
+    </div>
+  </div>
+
+  <div id="modal-world-loading" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-md w-full p-6 text-center">
+      <div class="w-12 h-12 mx-auto mb-4 rounded-full border-4 border-amber-500/30 border-t-amber-400 animate-spin"></div>
+      <h3 class="font-horror text-xl font-bold text-amber-100 mb-1">LOADING 3D WORLD</h3>
+      <p id="world-loading-status" class="text-xs font-mono-cid text-sky-300 mb-4">Loading GLB assets...</p>
+      <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+        <div id="world-loading-bar" class="h-full w-10 bg-gradient-to-r from-amber-500 to-red-600 transition-all duration-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-mission-failed" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="termination-paper rounded-2xl max-w-lg w-full p-6 text-center">
+      <div class="font-horror text-3xl sm:text-4xl font-black tracking-widest text-red-500 mb-2" id="fail-title">MISSION FAILED</div>
+      <div class="text-[11px] font-mono-cid uppercase tracking-widest text-red-300 border-y border-red-500/30 py-1.5 mb-4" id="fail-letter-header">OFFICIAL TERMINATION LETTER — CID</div>
+      <p id="fail-letter-body" class="text-sm text-slate-200 leading-relaxed mb-6 text-left bg-black/40 border border-red-900/50 rounded-xl p-4 font-mono-cid"></p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="btn-mission-retry" class="btn-horror-primary rounded-xl py-3 font-horror text-sm font-bold text-white uppercase cursor-pointer">Retry Mission</button>
+        <button id="btn-mission-lobby" class="btn-cid-tool rounded-xl py-3 font-horror text-sm font-bold text-slate-200 uppercase cursor-pointer">Return to Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-mission-passed" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-lg w-full p-6 text-center border border-emerald-500/50">
+      <div class="font-horror text-3xl sm:text-4xl font-black tracking-widest text-emerald-400 mb-2">MISSION PASSED</div>
+      <p id="pass-summary" class="text-sm text-slate-200 leading-relaxed mb-6 font-mono-cid">Case completed! Next episode unlocked.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="btn-pass-continue" class="btn-cid-tool rounded-xl py-3 font-horror text-sm font-bold text-emerald-300 uppercase cursor-pointer">Keep Exploring</button>
+        <button id="btn-pass-lobby" class="btn-horror-primary rounded-xl py-3 font-horror text-sm font-bold text-white uppercase cursor-pointer">Return to Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-notice" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-sm w-full p-6 text-center border border-red-500/40">
+      <h3 id="notice-title" class="font-horror text-lg font-bold text-amber-100 mb-2">NOTICE</h3>
+      <p id="notice-message" class="text-sm text-slate-300 mb-5 leading-relaxed"></p>
+      <button id="btn-close-notice" class="btn-horror-primary w-full rounded-xl py-2.5 font-horror text-sm font-bold text-white uppercase cursor-pointer">Understood</button>
+    </div>
+  </div>
+
+  <div id="modal-settings" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-md w-full p-5 sm:p-6 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-700/60">
+        <h3 class="font-horror text-lg font-bold text-amber-100">GAME SETTINGS</h3>
+        <button id="btn-close-settings" class="btn-cid-tool rounded-lg px-2.5 py-1 text-xs text-slate-300 cursor-pointer">Close</button>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-mono-cid uppercase text-amber-300 mb-2">Display Mode (F11 Fullscreen)</label>
+        <button id="btn-toggle-fullscreen" class="btn-cid-tool w-full rounded-xl py-2.5 px-4 flex items-center justify-between text-xs font-semibold text-slate-100 cursor-pointer">
+          <span id="fullscreen-btn-label">Enter Fullscreen Mode</span>
+          <span id="fullscreen-status-pill" class="font-mono-cid text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">OFF</span>
+        </button>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-mono-cid uppercase text-amber-300 mb-2">Graphics Preset</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-gfx="low" class="gfx-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">Low</button>
+          <button data-gfx="medium" class="gfx-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">Medium</button>
+          <button data-gfx="high" class="gfx-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">High</button>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-mono-cid uppercase text-amber-300 mb-2">Target FPS</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-fps="30" class="fps-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-mono-cid font-bold cursor-pointer">30 FPS</button>
+          <button data-fps="60" class="fps-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-mono-cid font-bold cursor-pointer">60 FPS</button>
+          <button data-fps="120" class="fps-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-mono-cid font-bold cursor-pointer">120 FPS</button>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-mono-cid uppercase text-amber-300 mb-2">Touch Controls</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-touch="auto" class="touch-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">Auto</button>
+          <button data-touch="on" class="touch-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">Always On</button>
+          <button data-touch="off" class="touch-opt-btn btn-cid-tool rounded-xl py-2 text-xs font-bold uppercase cursor-pointer">Off</button>
+        </div>
+      </div>
+
+      <div class="mb-5">
+        <div class="flex justify-between text-xs font-mono-cid uppercase text-amber-300 mb-1.5">
+          <span>Master Volume</span>
+          <span id="settings-vol-val">75%</span>
+        </div>
+        <input id="slider-volume" type="range" min="0" max="100" value="75" class="w-full accent-amber-500 cursor-pointer" />
+      </div>
+
+      <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3.5 mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-mono-cid uppercase text-sky-300 font-semibold">Local Asset Cache</span>
+          <span id="settings-storage-est" class="text-[11px] font-mono-cid text-slate-400">Ready</span>
+        </div>
+        <button id="btn-clear-cache" class="w-full rounded-xl py-2 text-xs font-semibold bg-slate-800 hover:bg-red-950/80 border border-slate-700 text-slate-200 cursor-pointer">Clear Downloaded Assets (Keep Progress)</button>
+      </div>
+
+      <div id="settings-ingame-actions" class="hidden pt-2 border-t border-slate-700/60">
+        <button id="btn-exit-to-lobby" class="btn-horror-primary w-full rounded-xl py-2.5 font-horror text-xs sm:text-sm font-bold text-white uppercase cursor-pointer">Exit to Main Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-rewards" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="dossier-panel rounded-2xl max-w-md w-full p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-700/60">
+        <h3 class="font-horror text-lg font-bold text-amber-100">CID EXTRA GEAR</h3>
+        <button id="btn-close-rewards" class="btn-cid-tool rounded-lg px-2.5 py-1 text-xs text-slate-300 cursor-pointer">Close</button>
+      </div>
+      <div class="space-y-2.5">
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700 p-3 flex items-center justify-between gap-3">
+          <div><div class="text-sm font-semibold text-amber-200">Torch Battery</div><div class="text-[11px] text-slate-400">Owned: <span id="inv-battery-count" class="text-amber-300 font-mono-cid">0</span></div></div>
+          <button data-reward="extraBatteries" class="btn-watch-ad btn-cid-tool rounded-lg px-3 py-2 text-xs font-semibold text-amber-300 cursor-pointer">Watch Ad</button>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700 p-3 flex items-center justify-between gap-3">
+          <div><div class="text-sm font-semibold text-sky-200">Clue Radar Hint</div><div class="text-[11px] text-slate-400">Owned: <span id="inv-hint-count" class="text-sky-300 font-mono-cid">0</span></div></div>
+          <button data-reward="clueHints" class="btn-watch-ad btn-cid-tool rounded-lg px-3 py-2 text-xs font-semibold text-sky-300 cursor-pointer">Watch Ad</button>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-slate-700 p-3 flex items-center justify-between gap-3">
+          <div><div class="text-sm font-semibold text-emerald-200">Haveli Lockpick</div><div class="text-[11px] text-slate-400">Owned: <span id="inv-lockpick-count" class="text-emerald-300 font-mono-cid">0</span></div></div>
+          <button data-reward="lockpicks" class="btn-watch-ad btn-cid-tool rounded-lg px-3 py-2 text-xs font-semibold text-emerald-300 cursor-pointer">Watch Ad</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="dossier-panel rounded-full px-4 py-2 text-xs font-mono-cid text-amber-200 border border-amber-500/40 shadow-xl">
+      <span id="toast-message">Notification</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CONFIG = {
+        ASSET_CDN_BASE_URL: "https://cdn.jsdelivr.net/gh/adityabihartoppet-ux/unsolved-mystery-assets@main",
+        MANIFEST_FILENAME: "manifest.json",
+        CACHE_BASE_NAME: "tum-base-world-v2",
+        CACHE_PART_NAME: "tum-active-episode-v2",
+        STORAGE_KEY: "tum_cid_aditya_save_v3",
+        REQUIRED_BASE_FILES: [
+          "base/v1.0.0/aditya_cid.glb",
+          "base/v1.0.0/police_station.glb",
+          "base/v1.0.0/haweli_ground.glb"
+        ]
+      };
+
+      function buildBaselineManifest() {
+        const stories = [];
+        for (let i = 1; i <= 20; i++) {
+          stories.push(i === 1 ? {
+            id: 1,
+            version: "1.0.0",
+            title: "The Unknown Case",
+            sizeMB: 1,
+            briefing: "Your shift begins inside the CID Police Station cabin. Answer the dispatch call to begin.",
+            scriptFile: "stories/part-01/v1.0.0/script.json",
+            files: ["stories/part-01/v1.0.0/script.json"]
+          } : {
+            id: i,
+            version: "1.0.0",
+            title: `Case File #${String(i).padStart(2, '0')}`,
+            sizeMB: 0,
+            briefing: "Classified CID Dossier — Arriving in an upcoming monthly update.",
+            scriptFile: `stories/part-${String(i).padStart(2, '0')}/v1.0.0/script.json`,
+            files: []
+          });
+        }
+        return {
+          latestReleased: 1,
+          baseMap: { version: "1.0.0", sizeMB: 18, files: [...CONFIG.REQUIRED_BASE_FILES] },
+          stories
+        };
+      }
+
+      const FALLBACK_PART1_SCRIPT = {
+        partId: 1,
+        title: "The Unknown Case",
+        mapLayout: {
+          worldHalfSize: 110,
+          policeStation: { x: 0, y: 0, z: 30, rotY: 0, targetSize: 22 },
+          haveli: { x: 0, y: 0, z: -64, rotY: 0, targetSize: 38 },
+          playerSpawn: { x: 0, y: 0, z: 22, rotY: Math.PI },
+          haveliTrigger: { x: 0, y: 0, z: -42, radius: 10 }
+        },
+        introCall: {
+          delaySeconds: 1.5,
+          callerName: "Senior Officer Vikram",
+          callerSubtitle: "CID Headquarters • Urgent Dispatch",
+          declineFailure: {
+            title: "MISSION FAILED",
+            letterHeader: "OFFICIAL NOTICE OF DISMISSAL — CID HEADQUARTERS",
+            letterBody: "Inspector Aditya, you declined an urgent emergency dispatch call from your Senior Officer while on duty. Your badge has been revoked and you have been dismissed from CID service."
+          },
+          dialogues: [
+            { speaker: "Senior Officer", text: "Aditya, are you at your desk? Listen carefully, we have a critical situation.", duration: 4.5 },
+            { speaker: "Inspector Aditya", text: "Yes sir, I'm in the cabin. What happened?", duration: 3.2 },
+            { speaker: "Senior Officer", text: "Last night, seven people went to the old Thakur Haveli for a party. Every single one of them died under completely mysterious circumstances.", duration: 6.2 },
+            { speaker: "Senior Officer", text: "No forced entry, no murder weapon, and the local officers are too terrified to step back inside.", duration: 5.2 },
+            { speaker: "Senior Officer", text: "I am putting you in charge of this investigation. Get to Thakur Haveli immediately and uncover the truth.", duration: 5.5 },
+            { speaker: "Senior Officer", text: "Tell me right now, Aditya—are you taking this case?", duration: 4.0 }
+          ],
+          caseChoice: {
+            prompt: "Accept The Unknown Case Investigation?",
+            acceptLabel: "ACCEPT CASE",
+            rejectLabel: "REJECT CASE",
+            rejectFailure: {
+              title: "MISSION FAILED",
+              letterHeader: "OFFICIAL TERMINATION LETTER — CID HEADQUARTERS",
+              letterBody: "Inspector Aditya, you rejected a direct order to investigate the mysterious deaths of seven civilians at Thakur Haveli. Effective immediately, you are fired from CID service."
+            }
+          }
+        },
+        worldItems: [
+          { id: "letter_dispatch_01", type: "letter", name: "Case Dispatch Letter", description: "Official CID incident memo.", content: "CID CONFIDENTIAL FILE #01\nLocation: Thakur Haveli\nVictims: 7 Party Guests\nNote: The iron courtyard padlock requires the Brass Manor Key left by the patrol unit along the road.", x: 2.2, y: 0.2, z: 18.5 },
+          { id: "brass_key_01", type: "key", name: "Brass Manor Key", description: "Heavy rusted brass key for Thakur Haveli gate padlock.", x: -3.2, y: 0.2, z: -12.0 },
+          { id: "letter_diary_02", type: "letter", name: "Torn Guest Letter", description: "Handwritten note dropped near the manor approach.", content: "11:42 PM — The doors slammed shut by themselves. Nobody could hear us screaming from the courtyard. Do not enter without light.", x: 3.0, y: 0.2, z: -36.0 }
+        ],
+        worldLocks: [
+          { id: "haveli_gate_lock", name: "Thakur Haveli Gate Padlock", requiredKeyId: "brass_key_01", x: 0, y: 1.25, z: -42.5, completesMission: true }
+        ],
+        objectiveAfterAccept: "Investigate the Police Station road, collect evidence & keys, and unlock Thakur Haveli."
+      };
+
+      const DEFAULT_METADATA = {
+        completedStory: 0,
+        selectedStory: 1,
+        installedBaseVersion: null,
+        installedStoryId: null,
+        installedStoryVersion: null,
+        inventoryRewards: { extraBatteries: 0, clueHints: 0, lockpicks: 0 },
+        settings: { graphics: "high", fpsCap: 60, volume: 75, touchMode: "auto" }
+      };
+
+      let appManifest = buildBaselineManifest();
+      let userMeta = loadMetadata();
+      let isDownloading = false;
+      let activeMode = 'lobby';
+
+      function loadMetadata() {
+        try {
+          const raw = window.localStorage.getItem(CONFIG.STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_METADATA));
+          const p = JSON.parse(raw);
+          return {
+            ...DEFAULT_METADATA, ...p,
+            inventoryRewards: { ...DEFAULT_METADATA.inventoryRewards, ...(p.inventoryRewards || {}) },
+            settings: { ...DEFAULT_METADATA.settings, ...(p.settings || {}) }
+          };
+        } catch (_) { return JSON.parse(JSON.stringify(DEFAULT_METADATA)); }
+      }
+
+      function saveMetadata() {
+        try { window.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(userMeta)); } catch (_) {}
+      }
+
+      const haveliCanvas = document.getElementById('haveli-2d-canvas');
+      const haveliCtx = haveliCanvas.getContext('2d');
+      let backdropLightningAlpha = 0, backdropTime = 0;
+
+      function getEffectiveDPR() {
+        const g = userMeta.settings.graphics;
+        if (g === 'low') return Math.min(window.devicePixelRatio || 1, 1.0) * 0.75;
+        if (g === 'medium') return Math.min(window.devicePixelRatio || 1, 1.35);
+        return Math.min(window.devicePixelRatio || 1, 2.0);
+      }
+
+      function resizeBackdropCanvas() {
+        const dpr = getEffectiveDPR();
+        haveliCanvas.width = Math.floor(window.innerWidth * dpr);
+        haveliCanvas.height = Math.floor(window.innerHeight * dpr);
+      }
+
+      function drawHauntedHaveliBackdrop(dt, windVal) {
+        if (!haveliCtx) return;
+        backdropTime += dt;
+        const w = haveliCanvas.width, h = haveliCanvas.height, ctx = haveliCtx;
+        ctx.save();
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#04070e'); sky.addColorStop(0.45, '#0c1829'); sky.addColorStop(0.75, '#142230'); sky.addColorStop(1, '#070a0f');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+        if (backdropLightningAlpha > 0.01) {
+          ctx.fillStyle = `rgba(186,224,255,${backdropLightningAlpha * 0.25})`;
+          ctx.fillRect(0, 0, w, h);
+          backdropLightningAlpha *= Math.pow(0.06, dt);
+        }
+
+        const mx = w * 0.66, my = h * 0.22, mr = Math.min(w, h) * 0.065;
+        const halo = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 5);
+        halo.addColorStop(0, 'rgba(226,238,255,0.34)'); halo.addColorStop(1, 'rgba(10,20,35,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(mx, my, mr * 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e8f0fa'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = 'rgba(8,14,24,0.5)';
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * w * 0.24 + backdropTime * (12 + i * 5) * (0.6 + windVal * 0.7)) % (w + 320)) - 160;
+          ctx.beginPath(); ctx.ellipse(cx, h * (0.12 + (i % 3) * 0.09), w * 0.2, h * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const hy = h * 0.68, hx = w * 0.52, sc = Math.min(w, h) * 0.00125;
+        ctx.save(); ctx.translate(hx, hy); ctx.scale(sc, sc);
+        ctx.fillStyle = '#0a1019'; ctx.strokeStyle = 'rgba(148,180,212,0.16)'; ctx.lineWidth = 2;
+        ctx.fillRect(-340, -180, 680, 190); ctx.strokeRect(-340, -180, 680, 190);
+        ctx.fillRect(-230, -290, 460, 120); ctx.strokeRect(-230, -290, 460, 120);
+        ctx.fillRect(-115, -365, 230, 80);
+
+        const dome = (dx, dy, r, t) => {
+          ctx.fillStyle = '#090e17';
+          ctx.fillRect(dx - r * 0.72, dy, r * 0.18, t); ctx.fillRect(dx + r * 0.54, dy, r * 0.18, t);
+          ctx.beginPath(); ctx.moveTo(dx - r, dy + 4); ctx.quadraticCurveTo(dx - r * 1.05, dy - r * 0.85, dx, dy - r * 1.38);
+          ctx.quadraticCurveTo(dx + r * 1.05, dy - r * 0.85, dx + r, dy + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+        };
+        dome(0, -365, 58, 30); dome(-175, -290, 40, 25); dome(175, -290, 40, 25); dome(-295, -180, 36, 22); dome(295, -180, 36, 22);
+
+        ctx.fillStyle = '#030508';
+        ctx.beginPath(); ctx.moveTo(-64, 10); ctx.lineTo(-64, -95); ctx.quadraticCurveTo(-64, -152, 0, -162);
+        ctx.quadraticCurveTo(64, -152, 64, -95); ctx.lineTo(64, 10); ctx.closePath(); ctx.fill();
+
+        const wf = 0.65 + Math.sin(backdropTime * 9.3) * 0.15;
+        [-130, -48, 48, 130].forEach((wx, idx) => {
+          ctx.fillStyle = idx === 3 ? `rgba(255,185,70,${wf})` : '#04070d';
+          ctx.fillRect(wx - 16, -255, 32, 48);
+        });
+        ctx.restore();
+
+        const mist = ctx.createLinearGradient(0, h * 0.58, 0, h);
+        mist.addColorStop(0, 'rgba(148,175,205,0)'); mist.addColorStop(0.4, 'rgba(130,165,195,0.14)'); mist.addColorStop(1, '#04070c');
+        ctx.fillStyle = mist; ctx.fillRect(0, h * 0.58, w, h * 0.42);
+        ctx.restore();
+      }
+
+      let renderer, lobbyScene, lobbyCamera, gltfLoader;
+      let lobbyAdityaRoot, lobbyAdityaMixer;
+      let treeBranches = [], treeLeafClusters = [], hangingRoots = [];
+      let lanternPointLight, moonDirLight, fallingLeavesData = [], firefliesPoints;
+      let isDraggingLobby = false, lobbyDragX = 0, lobbyDragY = 0;
+      let targetLobbyYaw = 0, currentLobbyYaw = 0, targetLobbyPitch = 0.04, currentLobbyPitch = 0.04;
+      let windTime = 0, currentWindStrength = 0.35, lastFrameTime = 0, fpsFrameCount = 0, fpsTimer = 0;
+
+      function fitAndGroundModel(model, targetDimension, isCharacter) {
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = isCharacter ? size.y : Math.max(size.x, size.z, size.y);
+        if (maxDim > 0.0001) {
+          if (isCharacter && (size.y < 0.7 || size.y > 2.8)) model.scale.multiplyScalar(targetDimension / size.y);
+          else if (!isCharacter && (maxDim < 4 || maxDim > 75)) model.scale.multiplyScalar(targetDimension / maxDim);
+        }
+        model.updateMatrixWorld(true);
+        const nb = new THREE.Box3().setFromObject(model);
+        const nc = new THREE.Vector3();
+        nb.getCenter(nc);
+        model.position.x -= nc.x;
+        model.position.z -= nc.z;
+        model.position.y -= nb.min.y;
+      }
+
+      function initSharedRendererAndLobby() {
+        const canvas = document.getElementById('three-3d-canvas');
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(getEffectiveDPR());
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        gltfLoader = new THREE.GLTFLoader();
+        if (THREE.DRACOLoader) {
+          const draco = new THREE.DRACOLoader();
+          draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
+          gltfLoader.setDRACOLoader(draco);
+        }
+
+        lobbyScene = new THREE.Scene();
+        lobbyScene.fog = new THREE.FogExp2(0x070d16, 0.055);
+        lobbyCamera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        lobbyCamera.position.set(0.2, 1.85, 6.2);
+
+        lobbyScene.add(new THREE.HemisphereLight(0x7ba4d9, 0x121826, 0.85));
+        moonDirLight = new THREE.DirectionalLight(0xa7c7f2, 1.15);
+        moonDirLight.position.set(5, 8, -4);
+        moonDirLight.castShadow = true;
+        moonDirLight.shadow.mapSize.set(1024, 1024);
+        lobbyScene.add(moonDirLight);
+
+        const fillLight = new THREE.DirectionalLight(0x5277a3, 0.65);
+        fillLight.position.set(-2, 3, 6);
+        lobbyScene.add(fillLight);
+
+        const ground = new THREE.Mesh(
+          new THREE.CircleGeometry(14, 36),
+          new THREE.MeshStandardMaterial({ color: 0x0e131b, roughness: 0.92, transparent: true, opacity: 0.94 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        lobbyScene.add(ground);
+
+        lobbyAdityaRoot = new THREE.Group();
+        lobbyAdityaRoot.position.set(0.15, 0, 0.9);
+        lobbyAdityaRoot.rotation.y = -0.15;
+        lobbyScene.add(lobbyAdityaRoot);
+        loadRealLobbyAditya();
+
+        buildWindy3DTree();
+        buildHauntedLantern();
+        buildLobbyParticles();
+        bindCanvasPointerEvents(canvas);
+        applyGraphicsSettings();
+      }
+
+      async function loadRealLobbyAditya() {
+        const asset = await getCachedOrRemoteBlobUrl("base/v1.0.0/aditya_cid.glb", CONFIG.CACHE_BASE_NAME);
+        try {
+          const gltf = await new Promise((res, rej) => gltfLoader.load(asset.url, res, undefined, rej));
+          const model = gltf.scene;
+          fitAndGroundModel(model, 1.88, true);
+          model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          while (lobbyAdityaRoot.children.length) lobbyAdityaRoot.remove(lobbyAdityaRoot.children[0]);
+          lobbyAdityaRoot.add(model);
+          if (gltf.animations && gltf.animations.length > 0) {
+            lobbyAdityaMixer = new THREE.AnimationMixer(model);
+            const idleClip = gltf.animations.find((c) => c.name.toLowerCase().includes('idle')) || gltf.animations[0];
+            lobbyAdityaMixer.clipAction(idleClip).play();
+          }
+        } catch (err) {
+          console.warn("Lobby aditya_cid.glb load error:", err);
+        } finally {
+          if (asset.revoke) URL.revokeObjectURL(asset.url);
+        }
+      }
+
+      function buildWindy3DTree() {
+        const tg = new THREE.Group();
+        tg.position.set(-2.35, 0, -0.65);
+        const bark = new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.96 });
+        const leafCols = [0x132a1e, 0x1b3a28, 0x0f2219, 0x243f26];
+        const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 1.5, 9), bark);
+        t1.position.set(0, 0.72, 0); t1.rotation.z = -0.06; t1.castShadow = true; tg.add(t1);
+        const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.27, 1.4, 9), bark);
+        t2.position.set(0.08, 2.02, 0.04); t2.rotation.z = 0.09; t2.castShadow = true; tg.add(t2);
+
+        [
+          { x: 0.02, y: 2.55, z: 0.05, rx: 0.15, rz: -0.78, len: 1.75, rad: 0.11, leaves: 6 },
+          { x: 0, y: 2.65, z: -0.05, rx: -0.35, rz: 0.62, len: 1.65, rad: 0.10, leaves: 6 },
+          { x: 0.05, y: 2.72, z: 0.08, rx: 0.58, rz: -0.22, len: 1.50, rad: 0.09, leaves: 5 },
+          { x: -0.05, y: 2.45, z: -0.1, rx: -0.52, rz: -0.45, len: 1.55, rad: 0.09, leaves: 5 },
+          { x: 0.03, y: 2.82, z: 0, rx: 0.08, rz: 0.12, len: 1.40, rad: 0.09, leaves: 6 }
+        ].forEach((cfg, idx) => {
+          const bp = new THREE.Group();
+          bp.position.set(cfg.x, cfg.y, cfg.z); bp.rotation.set(cfg.rx, 0, cfg.rz);
+          const limb = new THREE.Mesh(new THREE.CylinderGeometry(cfg.rad * 0.45, cfg.rad, cfg.len, 7), bark);
+          limb.position.y = cfg.len / 2; limb.castShadow = true; bp.add(limb);
+          for (let l = 0; l < cfg.leaves; l++) {
+            const lc = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.36 + (l % 4) * 0.06, 0),
+              new THREE.MeshStandardMaterial({ color: leafCols[(idx + l) % leafCols.length], roughness: 0.88, flatShading: true })
+            );
+            lc.position.set(Math.sin(l * 2.4 + idx) * 0.42, cfg.len * (0.45 + (l / cfg.leaves) * 0.65), Math.cos(l * 2.1 + idx) * 0.42);
+            lc.scale.set(1.15, 0.78, 1.05); lc.castShadow = true; bp.add(lc);
+            treeLeafClusters.push({ mesh: lc, basePos: lc.position.clone(), phase: idx * 1.3 + l * 0.95, flutterSpeed: 3.4 + (l % 4) * 0.9 });
+          }
+          if (idx < 3) {
+            const rp = new THREE.Group();
+            rp.position.set(0.15, cfg.len * 0.72, 0.08);
+            const hl = 1.1 + idx * 0.25;
+            const hr = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.008, hl, 5), bark);
+            hr.position.y = -hl / 2; rp.add(hr); bp.add(rp);
+            hangingRoots.push({ pivot: rp, phase: idx * 1.7 });
+          }
+          tg.add(bp);
+          treeBranches.push({ pivot: bp, baseRotX: cfg.rx, baseRotZ: cfg.rz, phase: idx * 1.15 });
+        });
+        lobbyScene.add(tg);
+      }
+
+      function buildHauntedLantern() {
+        const g = new THREE.Group();
+        g.position.set(1.95, 0, -0.35);
+        const iron = new THREE.MeshStandardMaterial({ color: 0x161b22, metalness: 0.7, roughness: 0.55 });
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 2.55, 8), iron);
+        post.position.y = 1.27; g.add(post);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.05), iron);
+        arm.position.set(-0.2, 2.48, 0); g.add(arm);
+        const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+        cage.position.set(-0.38, 2.28, 0); g.add(cage);
+        lanternPointLight = new THREE.PointLight(0xff9b35, 2.6, 8.5, 1.6);
+        lanternPointLight.position.set(-0.38, 2.25, 0);
+        lanternPointLight.castShadow = true;
+        g.add(lanternPointLight);
+        lobbyScene.add(g);
+      }
+
+      function buildLobbyParticles() {
+        const lGeo = new THREE.PlaneGeometry(0.12, 0.07);
+        const lMat = new THREE.MeshStandardMaterial({ color: 0x3b4d2b, side: THREE.DoubleSide, roughness: 0.85 });
+        for (let i = 0; i < 85; i++) {
+          const leaf = new THREE.Mesh(lGeo, lMat);
+          resetLeafParticle(leaf, true);
+          lobbyScene.add(leaf);
+          fallingLeavesData.push({ mesh: leaf, speedX: 0.7 + Math.random() * 1.1, fallSpeed: 0.25 + Math.random() * 0.45, spinX: (Math.random() - 0.5) * 4, spinY: (Math.random() - 0.5) * 4, phase: Math.random() * Math.PI * 2 });
+        }
+        const pos = new Float32Array(45 * 3);
+        for (let i = 0; i < 45; i++) { pos[i * 3] = (Math.random() - 0.5) * 9; pos[i * 3 + 1] = 0.4 + Math.random() * 3.4; pos[i * 3 + 2] = (Math.random() - 0.5) * 6; }
+        const ffGeo = new THREE.BufferGeometry();
+        ffGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        firefliesPoints = new THREE.Points(ffGeo, new THREE.PointsMaterial({ color: 0xfbbf24, size: 0.065, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
+        lobbyScene.add(firefliesPoints);
+      }
+
+      function resetLeafParticle(leaf, randomX) {
+        leaf.position.set(randomX ? (Math.random() - 0.5) * 10 : -4.8 - Math.random() * 2, 1.2 + Math.random() * 3.4, -2.5 + Math.random() * 5.2);
+      }
+
+      const HorrorAudio = {
+        enabled: false, initialized: false, masterGain: null, windFilter: null,
+        droneOsc1: null, droneOsc2: null, windNoise: null, chimeSynth: null, uiSynth: null, ringSynth: null,
+        spookyInterval: null, ringInterval: null,
+
+        async ensureReady(autoEnable = false) {
+          try {
+            if (!this.initialized) { await Tone.start(); this.setupNodes(); this.initialized = true; }
+            if (Tone.context.state !== 'running') await Tone.start();
+            if (autoEnable && !this.enabled) {
+              this.enabled = true; this.updateVolume(); this.updateToggleUI();
+              this.windNoise.start(); this.droneOsc1.start(); this.droneOsc2.start(); this.startSpookyEvents();
+            }
+          } catch (_) {}
+        },
+
+        async toggle() {
+          try {
+            await this.ensureReady(false);
+            this.enabled = !this.enabled;
+            this.updateVolume(); this.updateToggleUI();
+            if (this.enabled) {
+              this.windNoise.start(); this.droneOsc1.start(); this.droneOsc2.start(); this.startSpookyEvents(); this.playClickSFX();
+            } else {
+              this.windNoise.stop(); this.droneOsc1.stop(); this.droneOsc2.stop(); this.stopPhoneRing();
+              if (this.spookyInterval) clearInterval(this.spookyInterval);
+            }
+          } catch (_) {}
+        },
+
+        setupNodes() {
+          this.masterGain = new Tone.Gain(userMeta.settings.volume / 100).toDestination();
+          const rev = new Tone.Reverb({ decay: 6, wet: 0.5 }).connect(this.masterGain);
+          const df = new Tone.Filter(165, "lowpass").connect(rev);
+          this.droneOsc1 = new Tone.Oscillator({ frequency: 52, type: "sawtooth", volume: -26 }).connect(df);
+          this.droneOsc2 = new Tone.Oscillator({ frequency: 55.2, type: "triangle", volume: -24 }).connect(df);
+          this.windFilter = new Tone.Filter({ frequency: 320, type: "bandpass", Q: 2.8 }).connect(rev);
+          this.windNoise = new Tone.Noise({ type: "pink", volume: -20 }).connect(this.windFilter);
+          this.chimeSynth = new Tone.FMSynth({ harmonicity: 3.4, modulationIndex: 14, envelope: { attack: 0.08, decay: 2.2, sustain: 0.1, release: 3 }, volume: -20 }).connect(rev);
+          this.uiSynth = new Tone.Synth({ oscillator: { type: "triangle" }, envelope: { attack: 0.005, decay: 0.09, sustain: 0, release: 0.08 }, volume: -14 }).connect(this.masterGain);
+          this.ringSynth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.12, sustain: 0.3, release: 0.1 }, volume: -10 }).connect(this.masterGain);
+        },
+
+        updateVolume() { if (this.masterGain) this.masterGain.gain.rampTo(this.enabled ? userMeta.settings.volume / 100 : 0, 0.2); },
+        syncWithWind(w) { if (this.enabled && this.windFilter) this.windFilter.frequency.rampTo(220 + w * 520, 0.25); },
+        startSpookyEvents() {
+          if (this.spookyInterval) clearInterval(this.spookyInterval);
+          const notes = ["C2", "Db2", "F#2", "B2", "G1"];
+          this.spookyInterval = setInterval(() => {
+            if (this.enabled && this.chimeSynth && Math.random() < 0.5) this.chimeSynth.triggerAttackRelease(notes[Math.floor(Math.random() * notes.length)], "2n");
+          }, 8500);
+        },
+        startPhoneRing() {
+          this.stopPhoneRing();
+          if (!this.enabled || !this.ringSynth) return;
+          const burst = () => {
+            if (!this.enabled || !this.ringSynth) return;
+            try {
+              const t = Tone.now();
+              this.ringSynth.triggerAttackRelease(["E5", "G#5"], "16n", t);
+              this.ringSynth.triggerAttackRelease(["E5", "G#5"], "16n", t + 0.16);
+              this.ringSynth.triggerAttackRelease(["E5", "G#5"], "16n", t + 0.32);
+            } catch (_) {}
+          };
+          burst();
+          this.ringInterval = setInterval(burst, 2200);
+        },
+        stopPhoneRing() { if (this.ringInterval) { clearInterval(this.ringInterval); this.ringInterval = null; } },
+        playClickSFX() { if (this.enabled && this.uiSynth) try { this.uiSynth.triggerAttackRelease("D4", "32n"); } catch (_) {} },
+        playPickupBeep() { if (this.enabled && this.uiSynth) try { const t = Tone.now(); this.uiSynth.triggerAttackRelease("G5", "32n", t); this.uiSynth.triggerAttackRelease("C6", "16n", t + 0.08); } catch (_) {} },
+        playLockSFX() { if (this.enabled && this.uiSynth) try { const t = Tone.now(); this.uiSynth.triggerAttackRelease("A2", "16n", t); this.uiSynth.triggerAttackRelease("G#2", "16n", t + 0.08); } catch (_) {} },
+        playStartBoomSFX() { if (this.enabled && this.chimeSynth) try { this.chimeSynth.triggerAttackRelease("C1", "1n"); } catch (_) {} },
+        playMissionFailedSFX() { this.stopPhoneRing(); if (this.enabled && this.chimeSynth) try { const t = Tone.now(); this.chimeSynth.triggerAttackRelease("Eb2", "2n", t); this.chimeSynth.triggerAttackRelease("C1", "1n", t + 0.28); } catch (_) {} },
+        playMissionPassedSFX() { if (this.enabled && this.ringSynth) try { const t = Tone.now(); this.ringSynth.triggerAttackRelease(["C4", "E4", "G4"], "4n", t); this.ringSynth.triggerAttackRelease(["C5", "E5", "G5"], "2n", t + 0.22); } catch (_) {} },
+        updateToggleUI() { document.getElementById('audio-label').textContent = this.enabled ? "Sound: ON" : "Sound: OFF"; }
+      };
+
+      async function loadRemoteManifest() {
+        const badge = document.getElementById('hud-cdn-badge');
+        try {
+          const res = await fetch(`${CONFIG.ASSET_CDN_BASE_URL}/${CONFIG.MANIFEST_FILENAME}?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const remote = await res.json();
+          if (remote && remote.baseMap && Array.isArray(remote.stories)) {
+            const list = buildBaselineManifest().stories;
+            remote.stories.forEach((rs) => {
+              const i = list.findIndex((s) => s.id === rs.id);
+              if (i !== -1) list[i] = { ...list[i], ...rs };
+            });
+            list[0].title = "The Unknown Case";
+            const mergedBaseFiles = Array.from(new Set([...CONFIG.REQUIRED_BASE_FILES, ...(remote.baseMap.files || [])]));
+            appManifest = {
+              latestReleased: remote.latestReleased || 1,
+              baseMap: { ...remote.baseMap, files: mergedBaseFiles },
+              stories: list
+            };
+            if (badge) { badge.textContent = "GITHUB + JSDELIVR LIVE"; badge.className = "hidden sm:inline text-emerald-400"; }
+          }
+        } catch (_) {
+          if (badge) { badge.textContent = "JSDELIVR READY"; badge.className = "hidden sm:inline text-sky-400"; }
+        }
+      }
+
+      function needsBaseDownload() { return userMeta.installedBaseVersion !== appManifest.baseMap.version; }
+      function needsStoryDownload(s) { return userMeta.installedStoryId !== s.id || userMeta.installedStoryVersion !== s.version; }
+
+      async function downloadAndSwapAssets(story) {
+        if (isDownloading) return;
+        isDownloading = true;
+        renderStoryDetail();
+
+        const pBox = document.getElementById('download-progress-box');
+        const stepLabel = document.getElementById('download-step-label');
+        const pctLabel = document.getElementById('download-percent-label');
+        const barFill = document.getElementById('download-bar-fill');
+        pBox.classList.remove('hidden'); pBox.classList.add('flex');
+
+        const setP = (pct, msg) => {
+          const c = Math.min(100, Math.max(0, Math.round(pct)));
+          barFill.style.width = `${c}%`; pctLabel.textContent = `${c}%`; stepLabel.textContent = msg;
+        };
+
+        try {
+          if (needsBaseDownload()) {
+            setP(5, "Clearing old base cache...");
+            await safeCacheDelete(CONFIG.CACHE_BASE_NAME);
+            const baseCache = await safeCacheOpen(CONFIG.CACHE_BASE_NAME);
+            const files = appManifest.baseMap.files || CONFIG.REQUIRED_BASE_FILES;
+            let loadedRequired = 0;
+
+            for (let i = 0; i < files.length; i++) {
+              const rel = files[i];
+              const name = rel.split('/').pop();
+              const url = `${CONFIG.ASSET_CDN_BASE_URL}/${rel}`;
+              setP(10 + (i / Math.max(1, files.length)) * 65, `Downloading ${name}...`);
+              const resp = await fetch(url);
+              if (resp.ok) {
+                if (baseCache) await baseCache.put(url, resp.clone());
+                if (CONFIG.REQUIRED_BASE_FILES.includes(rel)) loadedRequired++;
+              } else if (CONFIG.REQUIRED_BASE_FILES.includes(rel)) {
+                throw new Error(`Required file missing: ${rel} (HTTP ${resp.status})`);
+              } else {
+                console.warn(`Skipped optional/stale file in manifest: ${rel}`);
+              }
+            }
+            if (loadedRequired === 0) throw new Error("No base GLB models could be downloaded.");
+            userMeta.installedBaseVersion = appManifest.baseMap.version;
+            saveMetadata();
+            loadRealLobbyAditya();
+          }
+
+          if (needsStoryDownload(story)) {
+            setP(78, "Swapping episode pack...");
+            await safeCacheDelete(CONFIG.CACHE_PART_NAME);
+            const partCache = await safeCacheOpen(CONFIG.CACHE_PART_NAME);
+            const pFiles = story.files || [];
+            for (let i = 0; i < pFiles.length; i++) {
+              const rel = pFiles[i];
+              const url = `${CONFIG.ASSET_CDN_BASE_URL}/${rel}`;
+              setP(82 + (i / Math.max(1, pFiles.length)) * 16, `Fetching ${rel.split('/').pop()}...`);
+              try {
+                const resp = await fetch(url);
+                if (resp.ok && partCache) await partCache.put(url, resp.clone());
+              } catch (_) {}
+            }
+            userMeta.installedStoryId = story.id;
+            userMeta.installedStoryVersion = story.version;
+            saveMetadata();
+          }
+
+          setP(100, "Assets ready!");
+          await sleep(220);
+          showToast(`Part ${story.id} Ready! Press START.`);
+          updateStorageEstimate();
+        } catch (err) {
+          openNoticeModal("ASSET DOWNLOAD ERROR", err.message);
+        } finally {
+          isDownloading = false;
+          pBox.classList.add('hidden'); pBox.classList.remove('flex');
+          renderStoryList(); renderStoryDetail();
+        }
+      }
+
+      async function getCachedOrRemoteBlobUrl(relPath, cacheName) {
+        const fullUrl = `${CONFIG.ASSET_CDN_BASE_URL}/${relPath}`;
+        try {
+          const cache = await safeCacheOpen(cacheName);
+          if (cache) {
+            const match = await cache.match(fullUrl);
+            if (match) return { url: URL.createObjectURL(await match.blob()), revoke: true };
+          }
+        } catch (_) {}
+        return { url: fullUrl, revoke: false };
+      }
+
+      async function fetchEpisodeScript(story) {
+        const rel = story.scriptFile || `stories/part-${String(story.id).padStart(2, '0')}/v${story.version}/script.json`;
+        const fullUrl = `${CONFIG.ASSET_CDN_BASE_URL}/${rel}`;
+        try {
+          const cache = await safeCacheOpen(CONFIG.CACHE_PART_NAME);
+          if (cache) {
+            const m = await cache.match(fullUrl);
+            if (m) return await m.json();
+          }
+          const r = await fetch(`${fullUrl}?t=${Date.now()}`, { cache: 'no-store' });
+          if (r.ok) return await r.json();
+        } catch (_) {}
+        return JSON.parse(JSON.stringify(FALLBACK_PART1_SCRIPT));
+      }
+
+      async function safeCacheOpen(n) { try { if ('caches' in window) return await window.caches.open(n); } catch (_) {} return null; }
+      async function safeCacheDelete(n) { try { if ('caches' in window) await window.caches.delete(n); } catch (_) {} }
+      async function updateStorageEstimate() {
+        const el = document.getElementById('settings-storage-est');
+        if (!el) return;
+        try {
+          if (navigator.storage && navigator.storage.estimate) {
+            const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+            el.textContent = `${(usage / 1e6).toFixed(1)} MB / ${(quota / 1e9).toFixed(1)} GB`;
+          }
+        } catch (_) {}
+      }
+
+      const GameWorld = {
+        scene: null, camera: null, script: null, story: null, worldHalfSize: 110,
+        playerRoot: null, playerVisual: null, playerMixer: null, playerActions: {}, currentAnimName: 'idle',
+        actionAnimTimer: 0, actionAnimType: null,
+        playerFlashlight: null, flashlightOn: true,
+        hp: 100, maxHp: 100, isCrouching: false, velocityY: 0, isGrounded: true, walkCycleTime: 0,
+        camYaw: Math.PI, camPitch: 0.2, isDraggingLook: false, lookTouchId: null, lastLookX: 0, lastLookY: 0,
+        keys: {}, joyVec: { x: 0, y: 0 }, touchSprint: false,
+        phase: 'loading', dialogueIdx: 0, dialogueTimer: 0, callElapsed: 0, callTimerInterval: null, introTimeout: null,
+        raycaster: new THREE.Raycaster(),
+        inventorySlots: new Array(8).fill(null),
+        mainHand: null,
+        pickedItemIds: new Set(),
+        worldItemMeshes: [],
+        worldLockMeshes: [],
+        aimedTarget: null,
+        inventoryOpen: false,
+        letterOpen: false,
+
+        async start(story) {
+          this.story = story;
+          this.phase = 'loading';
+          this.hp = 100;
+          this.isCrouching = false;
+          this.inventorySlots = new Array(8).fill(null);
+          this.mainHand = null;
+          this.pickedItemIds = new Set();
+          this.worldItemMeshes = [];
+          this.worldLockMeshes = [];
+          this.aimedTarget = null;
+          this.inventoryOpen = false;
+          this.letterOpen = false;
+          this.clearTimers();
+
+          openModal('modal-world-loading');
+          this.setLoadingProgress(10, "Loading story script...");
+
+          this.script = await fetchEpisodeScript(story);
+          const layout = this.script.mapLayout || FALLBACK_PART1_SCRIPT.mapLayout;
+          this.worldHalfSize = layout.worldHalfSize || 110;
+
+          this.disposeScene();
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x060a12);
+          this.scene.fog = new THREE.FogExp2(0x070c16, 0.013);
+          this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 360);
+
+          this.scene.add(new THREE.HemisphereLight(0x7ca2d6, 0x161b26, 0.88));
+          const moon = new THREE.DirectionalLight(0xc2dcff, 1.05);
+          moon.position.set(45, 75, 35);
+          moon.castShadow = userMeta.settings.graphics !== 'low';
+          moon.shadow.mapSize.set(1024, 1024);
+          moon.shadow.camera.near = 5; moon.shadow.camera.far = 220;
+          moon.shadow.camera.left = -95; moon.shadow.camera.right = 95; moon.shadow.camera.top = 95; moon.shadow.camera.bottom = -95;
+          this.scene.add(moon);
+
+          this.setLoadingProgress(25, "Building 220m enclosed world...");
+          this.buildEnclosedWorldArena(layout);
+
+          this.setLoadingProgress(45, "Loading police_station.glb...");
+          await this.loadWorldBuilding("base/v1.0.0/police_station.glb", layout.policeStation || { x: 0, y: 0, z: 30, rotY: 0, targetSize: 22 });
+
+          this.setLoadingProgress(68, "Loading haweli_ground.glb...");
+          await this.loadWorldBuilding("base/v1.0.0/haweli_ground.glb", layout.haveli || { x: 0, y: 0, z: -64, rotY: 0, targetSize: 38 });
+
+          this.setLoadingProgress(85, "Loading aditya_cid.glb...");
+          await this.loadPlayerCharacter(layout.playerSpawn || { x: 0, y: 0, z: 22, rotY: Math.PI });
+
+          this.spawnWorldItemsAndLocks();
+          this.updateHUD();
+
+          this.setLoadingProgress(100, "Ready!");
+          await sleep(200);
+          closeModal('modal-world-loading');
+
+          activeMode = 'game';
+          renderer.setClearColor(0x060a12, 1);
+          document.getElementById('haveli-2d-canvas').classList.add('hidden');
+          document.getElementById('lobby-ui').classList.add('hidden');
+          document.getElementById('game-hud').classList.remove('hidden');
+          document.getElementById('game-hud').classList.add('flex');
+          document.getElementById('settings-ingame-actions').classList.remove('hidden');
+          this.beginCabinIntroSequence();
+        },
+
+        setLoadingProgress(pct, txt) {
+          document.getElementById('world-loading-bar').style.width = `${pct}%`;
+          document.getElementById('world-loading-status').textContent = txt;
+        },
+
+        buildEnclosedWorldArena(layout) {
+          const half = this.worldHalfSize, size = half * 2;
+          const tc = document.createElement('canvas'); tc.width = 256; tc.height = 256;
+          const g = tc.getContext('2d');
+          g.fillStyle = '#141922'; g.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 800; i++) {
+            g.fillStyle = Math.random() > 0.5 ? 'rgba(38,49,68,0.35)' : 'rgba(6,10,16,0.45)';
+            g.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+          }
+          const ft = new THREE.CanvasTexture(tc);
+          ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(44, 44);
+          const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.92 }));
+          floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+          this.scene.add(floor);
+
+          const road = new THREE.Mesh(new THREE.PlaneGeometry(11, 115), new THREE.MeshStandardMaterial({ color: 0x0d1016, roughness: 0.85 }));
+          road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -16); road.receiveShadow = true;
+          this.scene.add(road);
+
+          const stripeMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+          for (let rz = 25; rz >= -58; rz -= 7) {
+            const st = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.2), stripeMat);
+            st.rotation.x = -Math.PI / 2; st.position.set(0, 0.035, rz);
+            this.scene.add(st);
+          }
+
+          const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.4 });
+          const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc66d });
+          [-35, -15, 5].forEach((lz, i) => {
+            const side = i % 2 === 0 ? -7.2 : 7.2;
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.5, 8), poleMat);
+            p.position.set(side, 2.75, lz); this.scene.add(p);
+            const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), bulbMat);
+            b.position.set(side * 0.88, 5.4, lz); this.scene.add(b);
+            if (userMeta.settings.graphics !== 'low') {
+              const pt = new THREE.PointLight(0xffb454, 1.5, 22, 1.6);
+              pt.position.set(side * 0.88, 5.1, lz); this.scene.add(pt);
+            }
+          });
+
+          const wh = 14, wt = 2.4;
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x111722, roughness: 0.94 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+          [
+            { x: 0, z: -half, w: size + wt, d: wt },
+            { x: 0, z: half, w: size + wt, d: wt },
+            { x: -half, z: 0, w: wt, d: size + wt },
+            { x: half, z: 0, w: wt, d: size + wt }
+          ].forEach((wd) => {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(wd.w, wh, wd.d), wallMat);
+            wall.position.set(wd.x, wh / 2, wd.z); wall.receiveShadow = true; this.scene.add(wall);
+            const top = new THREE.Mesh(new THREE.BoxGeometry(wd.w + 0.3, 0.6, wd.d + 0.3), trimMat);
+            top.position.set(wd.x, wh + 0.3, wd.z); this.scene.add(top);
+          });
+
+          const ps = layout.policeStation || { x: 0, z: 30 };
+          const cl = new THREE.PointLight(0xffe1a8, 1.8, 20, 1.5);
+          cl.position.set(ps.x, 4.2, ps.z - 2); this.scene.add(cl);
+
+          const hv = layout.haveli || { x: 0, z: -64 };
+          const hl = new THREE.PointLight(0xdc6826, 2.2, 34, 1.4);
+          hl.position.set(hv.x, 6.0, hv.z + 10); this.scene.add(hl);
+        },
+
+        async loadWorldBuilding(relPath, placement) {
+          const asset = await getCachedOrRemoteBlobUrl(relPath, CONFIG.CACHE_BASE_NAME);
+          try {
+            const gltf = await new Promise((res, rej) => gltfLoader.load(asset.url, res, undefined, rej));
+            const m = gltf.scene;
+            fitAndGroundModel(m, placement.targetSize || 24, false);
+            m.position.x += placement.x || 0; m.position.y += placement.y || 0; m.position.z += placement.z || 0;
+            m.rotation.y = placement.rotY || 0;
+            m.traverse((o) => { if (o.isMesh) { o.castShadow = userMeta.settings.graphics === 'high'; o.receiveShadow = true; } });
+            this.scene.add(m);
+          } catch (err) {
+            console.warn("Building GLB fallback:", relPath, err);
+          } finally {
+            if (asset.revoke) URL.revokeObjectURL(asset.url);
+          }
+        },
+
+        async loadPlayerCharacter(spawn) {
+          this.playerRoot = new THREE.Group();
+          this.playerRoot.position.set(spawn.x || 0, spawn.y || 0, spawn.z || 22);
+          this.playerRoot.rotation.y = spawn.rotY !== undefined ? spawn.rotY : Math.PI;
+          this.camYaw = this.playerRoot.rotation.y;
+
+          const asset = await getCachedOrRemoteBlobUrl("base/v1.0.0/aditya_cid.glb", CONFIG.CACHE_BASE_NAME);
+          try {
+            const gltf = await new Promise((res, rej) => gltfLoader.load(asset.url, res, undefined, rej));
+            const m = gltf.scene;
+            fitAndGroundModel(m, 1.82, true);
+            m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            this.playerVisual = m;
+            this.playerRoot.add(m);
+
+            this.playerActions = {};
+            if (gltf.animations && gltf.animations.length > 0) {
+              this.playerMixer = new THREE.AnimationMixer(m);
+              gltf.animations.forEach((clip) => {
+                const n = clip.name.toLowerCase();
+                const act = this.playerMixer.clipAction(clip);
+                if (n.includes('idle')) this.playerActions.idle = act;
+                else if (n.includes('sprint') || n.includes('run')) this.playerActions.sprint = act;
+                else if (n.includes('walk')) this.playerActions.walk = act;
+                else if (n.includes('crouch')) this.playerActions.crouch = act;
+                else if (n.includes('jump')) this.playerActions.jump = act;
+                else if (n.includes('pick')) this.playerActions.pickup = act;
+                else if (n.includes('read') || n.includes('letter')) this.playerActions.read_letter = act;
+                else if (n.includes('fail') || n.includes('defeat')) this.playerActions.mission_failed = act;
+                else if (n.includes('pass') || n.includes('win') || n.includes('victory')) this.playerActions.mission_passed = act;
+                else if (!this.playerActions.idle) this.playerActions.idle = act;
+              });
+              this.playCharacterAnim('idle');
+            }
+          } catch (err) {
+            const fb = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+            fb.position.y = 0.9;
+            this.playerVisual = fb;
+            this.playerRoot.add(fb);
+          } finally {
+            if (asset.revoke) URL.revokeObjectURL(asset.url);
+          }
+
+          this.playerFlashlight = new THREE.SpotLight(0xfff0cc, 3.2, 34, Math.PI / 5.2, 0.55, 1.2);
+          this.playerFlashlight.position.set(0.25, 1.45, 0.25);
+          const ft = new THREE.Object3D(); ft.position.set(0, 1.1, 10);
+          this.playerRoot.add(ft); this.playerFlashlight.target = ft;
+          this.playerRoot.add(this.playerFlashlight);
+          this.flashlightOn = true;
+          this.scene.add(this.playerRoot);
+        },
+
+        playCharacterAnim(name, oneShotDuration = 0) {
+          if (oneShotDuration > 0) {
+            this.actionAnimType = name;
+            this.actionAnimTimer = oneShotDuration;
+          }
+          if (this.currentAnimName === name) return;
+          this.currentAnimName = name;
+          const el = document.getElementById('hud-anim');
+          if (el) el.textContent = name.toUpperCase();
+
+          if (!this.playerMixer) return;
+          const next = this.playerActions[name] || this.playerActions.idle;
+          if (!next) return;
+          Object.values(this.playerActions).forEach((a) => { if (a !== next) a.fadeOut(0.18); });
+          next.reset().fadeIn(0.18);
+          if (oneShotDuration > 0) {
+            next.setLoop(THREE.LoopOnce, 1);
+            next.clampWhenFinished = true;
+          } else {
+            next.setLoop(THREE.LoopRepeat, Infinity);
+          }
+          next.play();
+        },
+
+        spawnWorldItemsAndLocks() {
+          const items = (this.script && this.script.worldItems) || FALLBACK_PART1_SCRIPT.worldItems;
+          items.forEach((item) => {
+            if (this.pickedItemIds.has(item.id)) return;
+            this.createWorldItemMesh(item, item.x, item.y || 0.22, item.z);
+          });
+
+          const locks = (this.script && this.script.worldLocks) || FALLBACK_PART1_SCRIPT.worldLocks;
+          locks.forEach((lk) => {
+            const g = new THREE.Group();
+            g.position.set(lk.x, lk.y || 1.25, lk.z);
+            const body = new THREE.Mesh(
+              new THREE.BoxGeometry(0.45, 0.55, 0.22),
+              new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.75, roughness: 0.35, emissive: 0x451a03, emissiveIntensity: 0.4 })
+            );
+            const shackle = new THREE.Mesh(
+              new THREE.TorusGeometry(0.18, 0.045, 8, 16, Math.PI),
+              new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 })
+            );
+            shackle.position.y = 0.28;
+            g.add(body); g.add(shackle);
+            g.userData = { interactType: 'lock', lockData: { ...lk, unlocked: false } };
+            body.userData = g.userData;
+            shackle.userData = g.userData;
+            this.scene.add(g);
+            this.worldLockMeshes.push(g);
+          });
+        },
+
+        createWorldItemMesh(itemData, x, y, z) {
+          const g = new THREE.Group();
+          g.position.set(x, y, z);
+          let mainMesh;
+          if (itemData.type === 'letter') {
+            mainMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(0.46, 0.04, 0.34),
+              new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85, emissive: 0x92400e, emissiveIntensity: 0.28 })
+            );
+          } else if (itemData.type === 'key') {
+            mainMesh = new THREE.Mesh(
+              new THREE.TorusGeometry(0.14, 0.04, 8, 14),
+              new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25, emissive: 0x78350f, emissiveIntensity: 0.45 })
+            );
+            const stem = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), mainMesh.material);
+            stem.position.x = 0.22;
+            g.add(stem);
+          } else {
+            mainMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(0.32, 0.32, 0.32),
+              new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5, emissive: 0x0369a1, emissiveIntensity: 0.3 })
+            );
+          }
+          g.add(mainMesh);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.32, 0.42, 20),
+            new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = -0.15;
+          g.add(ring);
+
+          const meta = { interactType: 'item', itemData, group: g };
+          g.userData = meta;
+          g.traverse((c) => { c.userData = meta; });
+          this.scene.add(g);
+          this.worldItemMeshes.push(g);
+        },
+
+        updateCrosshairTarget() {
+          if (this.phase !== 'playing' || this.inventoryOpen || this.letterOpen) {
+            this.aimedTarget = null;
+            document.getElementById('interact-prompt').classList.add('hidden');
+            document.getElementById('crosshair').classList.remove('target-active');
+            return;
+          }
+
+          this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+          const candidates = [...this.worldItemMeshes, ...this.worldLockMeshes];
+          const hits = this.raycaster.intersectObjects(candidates, true);
+          let target = null;
+
+          for (let i = 0; i < hits.length; i++) {
+            const ud = hits[i].object.userData;
+            if (!ud || !ud.interactType) continue;
+            const objPos = ud.interactType === 'item' ? ud.group.position : hits[i].point;
+            const playerDist = this.playerRoot.position.distanceTo(objPos);
+            if (playerDist <= 6.0) {
+              target = ud;
+              break;
+            }
+          }
+
+          // Fallback proximity pickup if player stands directly next to an item
+          if (!target) {
+            let bestDist = 2.6;
+            this.worldItemMeshes.forEach((g) => {
+              const d = this.playerRoot.position.distanceTo(g.position);
+              if (d < bestDist) { bestDist = d; target = g.userData; }
+            });
+            this.worldLockMeshes.forEach((g) => {
+              if (g.userData.lockData.unlocked) return;
+              const d = this.playerRoot.position.distanceTo(g.position);
+              if (d < 3.2) target = g.userData;
+            });
+          }
+
+          this.aimedTarget = target;
+          const ch = document.getElementById('crosshair');
+          const pr = document.getElementById('interact-prompt');
+          const pt = document.getElementById('interact-prompt-text');
+
+          if (!target) {
+            ch.classList.remove('target-active');
+            pr.classList.add('hidden');
+            return;
+          }
+
+          ch.classList.add('target-active');
+          pr.classList.remove('hidden');
+          if (target.interactType === 'item') {
+            const it = target.itemData;
+            pt.textContent = it.type === 'letter' ? `[Q] Pick Up / [Z] Read: ${it.name}` : `[Q] Pick Up: ${it.name}`;
+          } else if (target.interactType === 'lock') {
+            const lk = target.lockData;
+            pt.textContent = lk.unlocked ? `${lk.name} (Unlocked)` : `[F] Use Key on ${lk.name}`;
+          }
+        },
+
+        pickUpAimedItem() {
+          if (this.phase !== 'playing' || !this.aimedTarget || this.aimedTarget.interactType !== 'item') return;
+          const item = this.aimedTarget.itemData;
+          const group = this.aimedTarget.group;
+
+          let placed = false;
+          if (!this.mainHand) {
+            this.mainHand = item;
+            placed = true;
+          } else {
+            const freeIdx = this.inventorySlots.findIndex((s) => s === null);
+            if (freeIdx !== -1) {
+              this.inventorySlots[freeIdx] = item;
+              placed = true;
+            }
+          }
+
+          if (!placed) {
+            showToast("Inventory full (8 slots + Main Hand)!");
+            HorrorAudio.playLockSFX();
+            return;
+          }
+
+          // Permanently record item ID so it never respawns
+          this.pickedItemIds.add(item.id);
+          this.scene.remove(group);
+          this.worldItemMeshes = this.worldItemMeshes.filter((m) => m !== group);
+          this.aimedTarget = null;
+
+          this.playCharacterAnim('pickup', 0.65);
+          HorrorAudio.playPickupBeep();
+          this.updateHUD();
+          showToast(`Picked up: ${item.name}`);
+        },
+
+        dropMainHandItem() {
+          if (this.phase !== 'playing') return;
+          if (!this.mainHand) {
+            showToast("Main Hand is empty!");
+            return;
+          }
+          const item = this.mainHand;
+          this.mainHand = null;
+
+          const fwdX = Math.sin(this.playerRoot.rotation.y);
+          const fwdZ = Math.cos(this.playerRoot.rotation.y);
+          const dropX = this.playerRoot.position.x + fwdX * 1.4;
+          const dropZ = this.playerRoot.position.z + fwdZ * 1.4;
+          this.createWorldItemMesh(item, dropX, 0.22, dropZ);
+
+          HorrorAudio.playClickSFX();
+          this.updateHUD();
+          if (this.inventoryOpen) this.renderInventoryUI();
+          showToast(`Dropped from Main Hand: ${item.name}`);
+        },
+
+        readLetterAction() {
+          if (this.phase !== 'playing') return;
+          if (this.letterOpen) {
+            this.closeLetterModal();
+            return;
+          }
+          let letter = null;
+          if (this.mainHand && this.mainHand.type === 'letter') letter = this.mainHand;
+          else if (this.aimedTarget && this.aimedTarget.interactType === 'item' && this.aimedTarget.itemData.type === 'letter') letter = this.aimedTarget.itemData;
+
+          if (!letter) {
+            showToast("Equip or aim at a Letter to read [Z].");
+            return;
+          }
+          this.letterOpen = true;
+          this.playCharacterAnim('read_letter', 1.2);
+          HorrorAudio.playClickSFX();
+          document.getElementById('letter-modal-title').textContent = letter.name;
+          document.getElementById('letter-modal-body').textContent = letter.content || letter.description;
+          openModal('modal-letter');
+        },
+
+        closeLetterModal() {
+          this.letterOpen = false;
+          closeModal('modal-letter');
+        },
+
+        useItemOnLock() {
+          if (this.phase !== 'playing' || !this.aimedTarget || this.aimedTarget.interactType !== 'lock') return;
+          const lk = this.aimedTarget.lockData;
+          if (lk.unlocked) { showToast("Already unlocked."); return; }
+
+          if (!this.mainHand || this.mainHand.id !== lk.requiredKeyId) {
+            HorrorAudio.playLockSFX();
+            showToast(`Locked! Equip the required key in Main Hand first.`);
+            return;
+          }
+
+          lk.unlocked = true;
+          this.mainHand = null;
+          this.updateHUD();
+          HorrorAudio.playMissionPassedSFX();
+          showToast(`Unlocked ${lk.name}!`);
+
+          const lockGroup = this.worldLockMeshes.find((g) => g.userData.lockData.id === lk.id);
+          if (lockGroup) {
+            this.scene.remove(lockGroup);
+            this.worldLockMeshes = this.worldLockMeshes.filter((g) => g !== lockGroup);
+          }
+
+          if (lk.completesMission) this.triggerMissionPassed();
+        },
+
+        toggleInventory() {
+          if (this.phase !== 'playing') return;
+          this.inventoryOpen = !this.inventoryOpen;
+          if (this.inventoryOpen) {
+            this.renderInventoryUI();
+            openModal('modal-inventory');
+          } else {
+            closeModal('modal-inventory');
+          }
+          HorrorAudio.playClickSFX();
+        },
+
+        equipSlotToMainHand(idx) {
+          if (idx < 0 || idx >= 8) return;
+          const temp = this.mainHand;
+          this.mainHand = this.inventorySlots[idx];
+          this.inventorySlots[idx] = temp;
+          HorrorAudio.playClickSFX();
+          this.updateHUD();
+          if (this.inventoryOpen) this.renderInventoryUI();
+          if (this.mainHand) showToast(`Equipped: ${this.mainHand.name}`);
+        },
+
+        renderInventoryUI() {
+          const mhTitle = document.getElementById('inv-mh-title');
+          const mhDesc = document.getElementById('inv-mh-desc');
+          const btnRead = document.getElementById('btn-inv-read-mh');
+          const btnDrop = document.getElementById('btn-inv-drop-mh');
+
+          if (this.mainHand) {
+            mhTitle.textContent = this.mainHand.name;
+            mhDesc.textContent = this.mainHand.description || this.mainHand.type;
+            btnDrop.classList.remove('hidden');
+            btnRead.classList.toggle('hidden', this.mainHand.type !== 'letter');
+          } else {
+            mhTitle.textContent = "Empty";
+            mhDesc.textContent = "Click any bag slot (1-8) to equip into Main Hand.";
+            btnDrop.classList.add('hidden');
+            btnRead.classList.add('hidden');
+          }
+
+          const grid = document.getElementById('inv-grid');
+          grid.innerHTML = '';
+          this.inventorySlots.forEach((item, idx) => {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = "inv-slot rounded-xl p-2.5 text-left min-h-[72px] flex flex-col justify-between cursor-pointer";
+            cell.innerHTML = `
+              <div class="flex justify-between items-center text-[10px] font-mono-cid text-slate-400">
+                <span>SLOT ${idx + 1}</span>
+                <span>${item ? item.type.toUpperCase() : ''}</span>
+              </div>
+              <div class="text-xs font-semibold ${item ? 'text-amber-200' : 'text-slate-600'} truncate">${item ? item.name : 'Empty'}</div>
+            `;
+            cell.addEventListener('click', () => this.equipSlotToMainHand(idx));
+            grid.appendChild(cell);
+          });
+        },
+
+        updateHUD() {
+          document.getElementById('hud-hp-text').textContent = `${this.hp} / ${this.maxHp}`;
+          document.getElementById('hud-hp-bar').style.width = `${(this.hp / this.maxHp) * 100}%`;
+          document.getElementById('hud-stance').textContent = this.isCrouching ? "CROUCHING" : "STANDING";
+          document.getElementById('hud-mainhand-name').textContent = this.mainHand ? this.mainHand.name : "Empty";
+        },
+
+        toggleCrouch() {
+          if (this.phase !== 'playing') return;
+          this.isCrouching = !this.isCrouching;
+          this.updateHUD();
+          const b = document.getElementById('touch-btn-crouch');
+          if (b) b.classList.toggle('active-btn', this.isCrouching);
+        },
+
+        triggerJump() {
+          if (this.phase !== 'playing' || !this.isGrounded) return;
+          this.isCrouching = false;
+          this.velocityY = 6.8;
+          this.isGrounded = false;
+          this.playCharacterAnim('jump', 0.55);
+          this.updateHUD();
+        },
+
+        toggleFlashlight() {
+          if (!this.playerFlashlight) return;
+          this.flashlightOn = !this.flashlightOn;
+          this.playerFlashlight.intensity = this.flashlightOn ? 3.2 : 0;
+          HorrorAudio.playClickSFX();
+          const b = document.getElementById('touch-btn-torch');
+          if (b) b.classList.toggle('active-btn', this.flashlightOn);
+        },
+
+        beginCabinIntroSequence() {
+          this.phase = 'cabin_intro';
+          this.hideStoryUI();
+          this.updateMobileControlsVisibility();
+          document.getElementById('crosshair').classList.add('hidden');
+          document.getElementById('game-objective-text').textContent = "Inside CID Station Cabin — Starting shift...";
+          document.getElementById('game-distance-readout').classList.add('hidden');
+
+          const callCfg = (this.script && this.script.introCall) || FALLBACK_PART1_SCRIPT.introCall;
+          this.introTimeout = setTimeout(() => {
+            if (activeMode === 'game') this.triggerIncomingPhoneCall();
+          }, Math.max(500, (callCfg.delaySeconds || 1.5) * 1000));
+        },
+
+        triggerIncomingPhoneCall() {
+          this.phase = 'phone_ringing';
+          const c = (this.script && this.script.introCall) || FALLBACK_PART1_SCRIPT.introCall;
+          document.getElementById('phone-caller-name').textContent = c.callerName || "Senior Officer";
+          document.getElementById('phone-caller-sub').textContent = c.callerSubtitle || "CID Headquarters";
+          document.getElementById('phone-state-badge').textContent = "INCOMING CID CALL";
+          document.getElementById('phone-ring-actions').classList.remove('hidden');
+          document.getElementById('phone-live-status').classList.add('hidden');
+          document.getElementById('gta-phone-shell').classList.add('phone-ring-anim');
+          document.getElementById('gta-phone-box').classList.remove('hidden');
+          document.getElementById('game-objective-text').textContent = "Answer the incoming call from your Senior Officer.";
+          HorrorAudio.startPhoneRing();
+        },
+
+        acceptIncomingCall() {
+          if (this.phase !== 'phone_ringing') return;
+          HorrorAudio.ensureReady(true);
+          HorrorAudio.stopPhoneRing();
+          HorrorAudio.playPickupBeep();
+
+          this.phase = 'phone_call';
+          this.dialogueIdx = 0;
+          this.callElapsed = 0;
+          document.getElementById('gta-phone-shell').classList.remove('phone-ring-anim');
+          document.getElementById('phone-state-badge').textContent = "CALL IN PROGRESS";
+          document.getElementById('phone-ring-actions').classList.add('hidden');
+          document.getElementById('phone-live-status').classList.remove('hidden');
+          document.getElementById('phone-live-status').classList.add('flex');
+          document.getElementById('phone-call-timer').textContent = "00:00";
+
+          this.callTimerInterval = setInterval(() => {
+            this.callElapsed++;
+            document.getElementById('phone-call-timer').textContent =
+              `${String(Math.floor(this.callElapsed / 60)).padStart(2, '0')}:${String(this.callElapsed % 60).padStart(2, '0')}`;
+          }, 1000);
+          this.showCurrentSubtitle();
+        },
+
+        declineIncomingCall() {
+          if (this.phase !== 'phone_ringing') return;
+          const fail = (this.script?.introCall?.declineFailure) || FALLBACK_PART1_SCRIPT.introCall.declineFailure;
+          this.triggerMissionFailed(fail.title, fail.letterHeader, fail.letterBody);
+        },
+
+        showCurrentSubtitle() {
+          const lines = (this.script?.introCall?.dialogues) || FALLBACK_PART1_SCRIPT.introCall.dialogues;
+          if (this.dialogueIdx >= lines.length) { this.showCaseAcceptanceChoice(); return; }
+          const line = lines[this.dialogueIdx];
+          this.dialogueTimer = line.duration || 4.5;
+          const spk = document.getElementById('gta-sub-speaker');
+          spk.textContent = `${line.speaker}:`;
+          spk.className = line.speaker.toLowerCase().includes('aditya')
+            ? "gta-subtitle font-bold text-sky-300 text-sm sm:text-base md:text-lg mr-1.5"
+            : "gta-subtitle font-bold text-amber-300 text-sm sm:text-base md:text-lg mr-1.5";
+          document.getElementById('gta-sub-text').textContent = line.text;
+          document.getElementById('gta-subtitle-wrap').classList.remove('hidden');
+          HorrorAudio.playClickSFX();
+        },
+
+        advanceSubtitle() {
+          if (this.phase !== 'phone_call') return;
+          this.dialogueIdx++;
+          this.showCurrentSubtitle();
+        },
+
+        showCaseAcceptanceChoice() {
+          this.phase = 'case_choice';
+          document.getElementById('gta-subtitle-wrap').classList.add('hidden');
+          const ch = (this.script?.introCall?.caseChoice) || FALLBACK_PART1_SCRIPT.introCall.caseChoice;
+          document.getElementById('case-choice-prompt').textContent = ch.prompt;
+          document.getElementById('btn-case-accept').textContent = `${ch.acceptLabel || 'ACCEPT CASE'} [1]`;
+          document.getElementById('btn-case-reject').textContent = `${ch.rejectLabel || 'REJECT CASE'} [2]`;
+          document.getElementById('case-choice-box').classList.remove('hidden');
+        },
+
+        acceptCaseAndStartPlay() {
+          if (this.phase !== 'case_choice') return;
+          HorrorAudio.playPickupBeep();
+          this.clearTimers();
+          this.hideStoryUI();
+          this.phase = 'playing';
+          document.getElementById('crosshair').classList.remove('hidden');
+          document.getElementById('game-objective-text').textContent = (this.script && this.script.objectiveAfterAccept) || FALLBACK_PART1_SCRIPT.objectiveAfterAccept;
+          document.getElementById('game-distance-readout').classList.remove('hidden');
+          this.updateMobileControlsVisibility();
+          showToast("Case Accepted! Explore & investigate.");
+        },
+
+        rejectCaseAndFirePlayer() {
+          if (this.phase !== 'case_choice') return;
+          const fail = (this.script?.introCall?.caseChoice?.rejectFailure) || FALLBACK_PART1_SCRIPT.introCall.caseChoice.rejectFailure;
+          this.triggerMissionFailed(fail.title, fail.letterHeader, fail.letterBody);
+        },
+
+        triggerMissionFailed(title, header, body) {
+          this.phase = 'failed';
+          this.clearTimers();
+          this.hideStoryUI();
+          document.getElementById('crosshair').classList.add('hidden');
+          this.playCharacterAnim('mission_failed', 2.0);
+          HorrorAudio.playMissionFailedSFX();
+          document.getElementById('fail-title').textContent = title || "MISSION FAILED";
+          document.getElementById('fail-letter-header').textContent = header || "OFFICIAL TERMINATION LETTER — CID";
+          document.getElementById('fail-letter-body').textContent = body;
+          openModal('modal-mission-failed');
+        },
+
+        triggerMissionPassed() {
+          this.phase = 'passed';
+          this.playCharacterAnim('mission_passed', 2.2);
+          if (this.story && this.story.id > userMeta.completedStory) {
+            userMeta.completedStory = this.story.id;
+            saveMetadata();
+          }
+          document.getElementById('pass-summary').textContent = `"${this.story.title}" completed! Case file updated.`;
+          openModal('modal-mission-passed');
+        },
+
+        retryMission() {
+          closeModal('modal-mission-failed');
+          this.start(this.story);
+        },
+
+        exitToLobby() {
+          this.clearTimers();
+          this.hideStoryUI();
+          closeModal('modal-mission-failed');
+          closeModal('modal-mission-passed');
+          closeModal('modal-inventory');
+          closeModal('modal-letter');
+          closeModal('modal-settings');
+          this.disposeScene();
+
+          activeMode = 'lobby';
+          renderer.setClearColor(0x000000, 0);
+          document.getElementById('haveli-2d-canvas').classList.remove('hidden');
+          document.getElementById('lobby-ui').classList.remove('hidden');
+          document.getElementById('game-hud').classList.add('hidden');
+          document.getElementById('game-hud').classList.remove('flex');
+          document.getElementById('settings-ingame-actions').classList.add('hidden');
+          document.getElementById('mobile-touch-controls').classList.add('hidden');
+          renderStoryList();
+          renderStoryDetail();
+        },
+
+        hideStoryUI() {
+          document.getElementById('gta-phone-box').classList.add('hidden');
+          document.getElementById('gta-subtitle-wrap').classList.add('hidden');
+          document.getElementById('case-choice-box').classList.add('hidden');
+          document.getElementById('interact-prompt').classList.add('hidden');
+        },
+
+        clearTimers() {
+          HorrorAudio.stopPhoneRing();
+          if (this.introTimeout) { clearTimeout(this.introTimeout); this.introTimeout = null; }
+          if (this.callTimerInterval) { clearInterval(this.callTimerInterval); this.callTimerInterval = null; }
+        },
+
+        updateMobileControlsVisibility() {
+          const el = document.getElementById('mobile-touch-controls');
+          const mode = userMeta.settings.touchMode || 'auto';
+          const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
+          const show = (activeMode === 'game' && this.phase === 'playing') && (mode === 'on' || (mode === 'auto' && isTouch));
+          el.classList.toggle('hidden', !show);
+        },
+
+        update(dt) {
+          if (!this.scene || !this.camera || !this.playerRoot) return;
+
+          if (this.phase === 'phone_call') {
+            this.dialogueTimer -= dt;
+            if (this.dialogueTimer <= 0) this.advanceSubtitle();
+          }
+
+          if (this.playerMixer) this.playerMixer.update(dt);
+          if (this.actionAnimTimer > 0) {
+            this.actionAnimTimer -= dt;
+            if (this.actionAnimTimer <= 0) this.actionAnimType = null;
+          }
+
+          this.worldItemMeshes.forEach((g) => { g.rotation.y += dt * 1.1; });
+
+          if (this.phase === 'playing') {
+            let mx = 0, mz = 0;
+            if (!this.inventoryOpen && !this.letterOpen) {
+              if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
+              if (this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
+              if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
+              if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
+              if (Math.abs(this.joyVec.x) > 0.08 || Math.abs(this.joyVec.y) > 0.08) { mx += this.joyVec.x; mz += this.joyVec.y; }
+            }
+
+            const mag = Math.hypot(mx, mz);
+            const isSprinting = !this.isCrouching && (this.keys['KeyR'] || this.touchSprint || mag > 0.9);
+            const speed = this.isCrouching ? 2.5 : (isSprinting ? 8.8 : 4.8);
+
+            if (mag > 0.08) {
+              const nx = mx / Math.max(1, mag), nz = mz / Math.max(1, mag);
+              const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
+              const rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
+              const dx = fx * (-nz) + rx * nx, dz = fz * (-nz) + rz * nx;
+
+              this.playerRoot.position.x += dx * speed * dt;
+              this.playerRoot.position.z += dz * speed * dt;
+
+              const tAng = Math.atan2(dx, dz);
+              let diff = tAng - this.playerRoot.rotation.y;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              this.playerRoot.rotation.y += diff * Math.min(1, dt * 11);
+
+              if (!this.actionAnimType && this.isGrounded) {
+                this.playCharacterAnim(this.isCrouching ? 'crouch' : (isSprinting ? 'sprint' : 'walk'));
+              }
+              if (!this.playerMixer && this.playerVisual) {
+                this.walkCycleTime += dt * (isSprinting ? 13 : 8.5);
+                this.playerVisual.position.y = Math.abs(Math.sin(this.walkCycleTime)) * 0.07;
+              }
+            } else {
+              if (!this.actionAnimType && this.isGrounded) this.playCharacterAnim(this.isCrouching ? 'crouch' : 'idle');
+              if (!this.playerMixer && this.playerVisual) this.playerVisual.position.y *= Math.pow(0.05, dt);
+            }
+
+            if (this.playerVisual && !this.playerMixer) {
+              const targetScaleY = this.isCrouching ? 0.72 : (this.actionAnimType === 'pickup' ? 0.84 : 1.0);
+              this.playerVisual.scale.y += (targetScaleY - this.playerVisual.scale.y) * Math.min(1, dt * 10);
+            }
+
+            if (!this.isGrounded || this.velocityY !== 0) {
+              this.playerRoot.position.y += this.velocityY * dt;
+              this.velocityY -= 18.5 * dt;
+              if (this.playerRoot.position.y <= 0) { this.playerRoot.position.y = 0; this.velocityY = 0; this.isGrounded = true; }
+            }
+
+            const lim = this.worldHalfSize - 3.5;
+            this.playerRoot.position.x = Math.max(-lim, Math.min(lim, this.playerRoot.position.x));
+            this.playerRoot.position.z = Math.max(-lim, Math.min(lim, this.playerRoot.position.z));
+
+            const trig = (this.script?.mapLayout?.haveliTrigger) || { x: 0, z: -42 };
+            const dist = Math.hypot(this.playerRoot.position.x - trig.x, this.playerRoot.position.z - trig.z);
+            const dEl = document.getElementById('game-distance-readout');
+            if (dEl) dEl.textContent = `Thakur Haveli Gate: ${Math.max(0, Math.round(dist))} m`;
+
+            const camDist = 5.0;
+            const eyeBase = this.isCrouching ? 1.45 : 2.15;
+            const tx = this.playerRoot.position.x + Math.sin(this.camYaw) * camDist;
+            const tz = this.playerRoot.position.z + Math.cos(this.camYaw) * camDist;
+            const ty = Math.max(0.7, this.playerRoot.position.y + eyeBase + this.camPitch * 2.5);
+
+            this.camera.position.x += (tx - this.camera.position.x) * Math.min(1, dt * 9);
+            this.camera.position.y += (ty - this.camera.position.y) * Math.min(1, dt * 9);
+            this.camera.position.z += (tz - this.camera.position.z) * Math.min(1, dt * 9);
+            this.camera.lookAt(
+              this.playerRoot.position.x - Math.sin(this.camYaw) * 2.2,
+              this.playerRoot.position.y + (this.isCrouching ? 1.0 : 1.45) - this.camPitch * 1.4,
+              this.playerRoot.position.z - Math.cos(this.camYaw) * 2.2
+            );
+
+            this.updateCrosshairTarget();
+          } else {
+            const px = this.playerRoot.position.x, py = this.playerRoot.position.y, pz = this.playerRoot.position.z;
+            this.camera.position.set(px + 1.65 + Math.sin(windTime * 0.5) * 0.16, py + 1.85, pz - 3.1);
+            this.camera.lookAt(px, py + 1.35, pz);
+          }
+
+          renderer.render(this.scene, this.camera);
+        },
+
+        disposeScene() {
+          if (!this.scene) return;
+          this.scene.traverse((o) => {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) { if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose()); else o.material.dispose(); }
+          });
+          this.scene = null; this.playerMixer = null; this.playerRoot = null;
+        }
+      };
+
+      function bindCanvasPointerEvents(canvas) {
+        canvas.addEventListener('mousedown', (e) => {
+          if (activeMode === 'lobby') { isDraggingLobby = true; lobbyDragX = e.clientX; lobbyDragY = e.clientY; }
+          else if (activeMode === 'game' && GameWorld.phase === 'playing') { GameWorld.isDraggingLook = true; GameWorld.lastLookX = e.clientX; GameWorld.lastLookY = e.clientY; }
+        });
+        window.addEventListener('mouseup', () => { isDraggingLobby = false; GameWorld.isDraggingLook = false; });
+        window.addEventListener('mousemove', (e) => {
+          if (activeMode === 'lobby' && isDraggingLobby) {
+            targetLobbyYaw = Math.max(-0.55, Math.min(0.55, targetLobbyYaw - (e.clientX - lobbyDragX) * 0.0035));
+            targetLobbyPitch = Math.max(-0.14, Math.min(0.24, targetLobbyPitch + (e.clientY - lobbyDragY) * 0.0025));
+            lobbyDragX = e.clientX; lobbyDragY = e.clientY;
+          } else if (activeMode === 'game' && GameWorld.isDraggingLook) {
+            GameWorld.camYaw -= (e.clientX - GameWorld.lastLookX) * 0.006;
+            GameWorld.camPitch = Math.max(-0.35, Math.min(0.75, GameWorld.camPitch + (e.clientY - GameWorld.lastLookY) * 0.004));
+            GameWorld.lastLookX = e.clientX; GameWorld.lastLookY = e.clientY;
+          }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+          for (const t of e.changedTouches) {
+            if (activeMode === 'lobby' && !isDraggingLobby) { isDraggingLobby = true; lobbyDragX = t.clientX; lobbyDragY = t.clientY; }
+            else if (activeMode === 'game' && GameWorld.phase === 'playing' && GameWorld.lookTouchId === null) {
+              GameWorld.lookTouchId = t.identifier; GameWorld.lastLookX = t.clientX; GameWorld.lastLookY = t.clientY;
+            }
+          }
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+          for (const t of e.changedTouches) {
+            if (activeMode === 'lobby' && isDraggingLobby) {
+              targetLobbyYaw = Math.max(-0.55, Math.min(0.55, targetLobbyYaw - (t.clientX - lobbyDragX) * 0.004));
+              targetLobbyPitch = Math.max(-0.14, Math.min(0.24, targetLobbyPitch + (t.clientY - lobbyDragY) * 0.0028));
+              lobbyDragX = t.clientX; lobbyDragY = t.clientY;
+            } else if (activeMode === 'game' && t.identifier === GameWorld.lookTouchId) {
+              GameWorld.camYaw -= (t.clientX - GameWorld.lastLookX) * 0.0075;
+              GameWorld.camPitch = Math.max(-0.35, Math.min(0.75, GameWorld.camPitch + (t.clientY - GameWorld.lastLookY) * 0.005));
+              GameWorld.lastLookX = t.clientX; GameWorld.lastLookY = t.clientY;
+            }
+          }
+        }, { passive: true });
+        window.addEventListener('touchend', (e) => {
+          isDraggingLobby = false;
+          for (const t of e.changedTouches) if (t.identifier === GameWorld.lookTouchId) GameWorld.lookTouchId = null;
+        }, { passive: true });
+
+        const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+        let joyId = null, joyMouse = false;
+        const setJoy = (cx, cy) => {
+          const r = joyZone.getBoundingClientRect();
+          let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+          const d = Math.hypot(dx, dy), maxR = 38;
+          if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+          joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+          GameWorld.joyVec.x = dx / maxR; GameWorld.joyVec.y = dy / maxR;
+        };
+        const clrJoy = () => { joyId = null; joyMouse = false; joyKnob.style.transform = 'translate(-50%,-50%)'; GameWorld.joyVec.x = 0; GameWorld.joyVec.y = 0; };
+        joyZone.addEventListener('touchstart', (e) => { e.stopPropagation(); if (joyId === null) { joyId = e.changedTouches[0].identifier; setJoy(e.changedTouches[0].clientX, e.changedTouches[0].clientY); } }, { passive: true });
+        joyZone.addEventListener('touchmove', (e) => { e.stopPropagation(); for (const t of e.changedTouches) if (t.identifier === joyId) setJoy(t.clientX, t.clientY); }, { passive: true });
+        joyZone.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === joyId) clrJoy(); }, { passive: true });
+        joyZone.addEventListener('mousedown', (e) => { e.stopPropagation(); joyMouse = true; setJoy(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', (e) => { if (joyMouse) setJoy(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', () => { if (joyMouse) clrJoy(); });
+
+        window.addEventListener('keydown', (e) => {
+          GameWorld.keys[e.code] = true;
+          if (activeMode !== 'game') return;
+
+          if (GameWorld.phase === 'phone_ringing') {
+            if (e.code === 'KeyE' || e.code === 'Enter') GameWorld.acceptIncomingCall();
+            else if (e.code === 'KeyX' || e.code === 'Backspace') GameWorld.declineIncomingCall();
+          } else if (GameWorld.phase === 'phone_call') {
+            if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); GameWorld.advanceSubtitle(); }
+          } else if (GameWorld.phase === 'case_choice') {
+            if (e.code === 'Digit1' || e.code === 'Enter') GameWorld.acceptCaseAndStartPlay();
+            else if (e.code === 'Digit2') GameWorld.rejectCaseAndFirePlayer();
+          } else if (GameWorld.phase === 'playing') {
+            if (e.code === 'KeyE') { e.preventDefault(); GameWorld.toggleInventory(); return; }
+            if (e.code === 'KeyZ') { e.preventDefault(); GameWorld.readLetterAction(); return; }
+            if (e.code === 'Escape') {
+              if (GameWorld.letterOpen) GameWorld.closeLetterModal();
+              else if (GameWorld.inventoryOpen) GameWorld.toggleInventory();
+              else openModal('modal-settings');
+              return;
+            }
+            if (GameWorld.inventoryOpen || GameWorld.letterOpen) return;
+
+            if (e.code === 'Space') { e.preventDefault(); GameWorld.triggerJump(); }
+            else if (e.code === 'KeyC') GameWorld.toggleCrouch();
+            else if (e.code === 'KeyQ') GameWorld.pickUpAimedItem();
+            else if (e.code === 'KeyX') GameWorld.dropMainHandItem();
+            else if (e.code === 'KeyF') GameWorld.useItemOnLock();
+            else if (e.code === 'KeyT') GameWorld.toggleFlashlight();
+            else if (e.code.startsWith('Digit')) {
+              const num = Number(e.code.replace('Digit', ''));
+              if (num >= 1 && num <= 8) GameWorld.equipSlotToMainHand(num - 1);
+            }
+          }
+        });
+        window.addEventListener('keyup', (e) => { GameWorld.keys[e.code] = false; });
+      }
+
+      async function toggleFullscreenMode() {
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (el.requestFullscreen) await el.requestFullscreen();
+            else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+          } else {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          }
+        } catch (_) { showToast("Fullscreen restricted. Press F11 on PC."); }
+        syncFullscreenUI();
+      }
+
+      function syncFullscreenUI() {
+        const fs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        document.getElementById('fullscreen-btn-label').textContent = fs ? "Exit Fullscreen Mode" : "Enter Fullscreen Mode";
+        const pill = document.getElementById('fullscreen-status-pill');
+        pill.textContent = fs ? "ON" : "OFF";
+        pill.className = fs ? "font-mono-cid text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300" : "font-mono-cid text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400";
+      }
+
+      function applyGraphicsSettings() {
+        const gfx = userMeta.settings.graphics;
+        if (renderer) { renderer.setPixelRatio(getEffectiveDPR()); renderer.shadowMap.enabled = gfx !== 'low'; }
+        if (moonDirLight) moonDirLight.castShadow = gfx === 'high';
+        if (lanternPointLight) lanternPointLight.castShadow = gfx !== 'low';
+        if (firefliesPoints) firefliesPoints.visible = gfx === 'high';
+        const lim = gfx === 'high' ? 85 : (gfx === 'medium' ? 35 : 0);
+        fallingLeavesData.forEach((it, i) => { it.mesh.visible = i < lim; });
+
+        resizeBackdropCanvas();
+        GameWorld.updateMobileControlsVisibility();
+        const b = document.getElementById('hud-gfx-badge');
+        if (b) b.textContent = gfx.toUpperCase();
+
+        document.querySelectorAll('.gfx-opt-btn').forEach((btn) => {
+          const a = btn.dataset.gfx === gfx;
+          btn.classList.toggle('border-amber-400', a); btn.classList.toggle('bg-amber-500/20', a);
+        });
+        document.querySelectorAll('.fps-opt-btn').forEach((btn) => {
+          const a = Number(btn.dataset.fps) === Number(userMeta.settings.fpsCap);
+          btn.classList.toggle('border-sky-400', a); btn.classList.toggle('bg-sky-500/20', a);
+        });
+        document.querySelectorAll('.touch-opt-btn').forEach((btn) => {
+          const a = btn.dataset.touch === (userMeta.settings.touchMode || 'auto');
+          btn.classList.toggle('border-emerald-400', a); btn.classList.toggle('bg-emerald-500/20', a);
+        });
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        if (!now) now = performance.now();
+        const minInt = 1000 / (userMeta.settings.fpsCap || 60);
+        const ms = now - lastFrameTime;
+        if (ms < minInt * 0.92) return;
+        const dt = Math.min(ms / 1000, 0.05);
+        lastFrameTime = now;
+        windTime += dt;
+
+        fpsFrameCount++; fpsTimer += dt;
+        if (fpsTimer >= 0.6) {
+          const el = document.getElementById('hud-fps-counter');
+          if (el) el.textContent = Math.round(fpsFrameCount / fpsTimer);
+          fpsFrameCount = 0; fpsTimer = 0;
+        }
+
+        currentWindStrength = Math.max(0.12, Math.min(1.35, 0.42 + Math.sin(windTime * 0.55) * 0.25 + Math.pow(Math.max(0, Math.sin(windTime * 0.23 + 1.1)), 3) * 0.72));
+        HorrorAudio.syncWithWind(currentWindStrength);
+
+        if (activeMode === 'game') { GameWorld.update(dt); return; }
+
+        const wl = document.getElementById('hud-wind-state');
+        if (wl) wl.textContent = currentWindStrength > 0.85 ? "Strong Gust" : (currentWindStrength > 0.48 ? "Eerie Wind" : "Calm Breeze");
+        if (userMeta.settings.graphics !== 'low' && Math.random() < dt * 0.085) backdropLightningAlpha = 0.9;
+
+        drawHauntedHaveliBackdrop(dt, currentWindStrength);
+        if (lobbyAdityaMixer) lobbyAdityaMixer.update(dt);
+        else if (lobbyAdityaRoot) lobbyAdityaRoot.rotation.y = -0.15 + Math.sin(windTime * 0.6) * 0.08;
+
+        treeBranches.forEach((b) => {
+          b.pivot.rotation.z = b.baseRotZ - (0.04 * currentWindStrength) + Math.sin(windTime * 1.65 + b.phase) * 0.045 * currentWindStrength;
+          b.pivot.rotation.x = b.baseRotX + Math.cos(windTime * 1.3 + b.phase) * 0.025 * currentWindStrength;
+        });
+        treeLeafClusters.forEach((lc) => {
+          const f = Math.sin(windTime * lc.flutterSpeed + lc.phase) * 0.095 * currentWindStrength;
+          lc.mesh.rotation.z = f; lc.mesh.rotation.x = f * 0.7;
+          lc.mesh.position.x = lc.basePos.x + Math.cos(windTime * lc.flutterSpeed * 0.8 + lc.phase) * 0.045 * currentWindStrength;
+        });
+        hangingRoots.forEach((hr) => { hr.pivot.rotation.z = -0.14 * currentWindStrength + Math.sin(windTime * 2.1 + hr.phase) * 0.12 * currentWindStrength; });
+        if (lanternPointLight) lanternPointLight.intensity = 2.3 + Math.sin(windTime * 11.3) * 0.25;
+        if (userMeta.settings.graphics !== 'low') {
+          fallingLeavesData.forEach((it) => {
+            if (!it.mesh.visible) return;
+            it.mesh.position.x += it.speedX * (0.7 + currentWindStrength * 1.45) * dt;
+            it.mesh.position.y -= it.fallSpeed * dt;
+            it.mesh.rotation.x += it.spinX * dt; it.mesh.rotation.y += it.spinY * dt;
+            if (it.mesh.position.x > 5.5 || it.mesh.position.y < 0.05) resetLeafParticle(it.mesh, false);
+          });
+        }
+        if (firefliesPoints && firefliesPoints.visible) firefliesPoints.rotation.y += dt * 0.04;
+
+        currentLobbyYaw += (targetLobbyYaw - currentLobbyYaw) * Math.min(1, dt * 6);
+        currentLobbyPitch += (targetLobbyPitch - currentLobbyPitch) * Math.min(1, dt * 6);
+        const rad = window.innerWidth < 768 ? 7.0 : 6.1;
+        const yaw = currentLobbyYaw + Math.sin(windTime * 0.28) * 0.05;
+        lobbyCamera.position.set(Math.sin(yaw) * rad, 1.78 + currentLobbyPitch * 2.0, Math.cos(yaw) * rad);
+        lobbyCamera.lookAt(0, 1.25, 0);
+        haveliCanvas.style.transform = `scale(1.06) translate(${(-yaw * 22).toFixed(1)}px,${(currentLobbyPitch * 14).toFixed(1)}px)`;
+        renderer.render(lobbyScene, lobbyCamera);
+      }
+
+      function getStoryById(id) { return appManifest.stories.find((s) => s.id === id) || appManifest.stories[0]; }
+      function getStoryState(s) {
+        if (s.id > appManifest.latestReleased) return 'unreleased';
+        if (s.id <= userMeta.completedStory) return 'solved';
+        if (s.id === userMeta.completedStory + 1) return 'active';
+        return 'locked';
+      }
+
+      function renderStoryList() {
+        const c = document.getElementById('story-list-container');
+        c.innerHTML = '';
+        document.getElementById('hud-progress-text').textContent = `SOLVED: ${userMeta.completedStory} / 20`;
+        document.getElementById('manifest-version-label').textContent = `Base v${appManifest.baseMap.version}`;
+        document.getElementById('hud-gear-count').textContent = userMeta.inventoryRewards.extraBatteries + userMeta.inventoryRewards.clueHints + userMeta.inventoryRewards.lockpicks;
+
+        appManifest.stories.forEach((s) => {
+          const st = getStoryState(s);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `story-card ${userMeta.selectedStory === s.id ? 'selected' : ''} rounded-xl p-2.5 text-left shrink-0 w-44 md:w-full flex flex-col gap-1 cursor-pointer`;
+          const badge = st === 'solved' ? 'SOLVED' : (st === 'active' ? 'ACTIVE' : (st === 'locked' ? 'LOCKED' : 'SOON'));
+          card.innerHTML = `
+            <div class="flex justify-between items-center text-[10px] font-mono-cid">
+              <span class="${st === 'locked' || st === 'unreleased' ? 'text-slate-500' : 'text-amber-300'} font-semibold">PART ${String(s.id).padStart(2, '0')}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${badge}</span>
+            </div>
+            <div class="text-xs font-semibold truncate text-slate-100">${s.title}</div>
+          `;
+          card.addEventListener('click', () => {
+            if (st === 'locked') { HorrorAudio.playLockSFX(); openNoticeModal(`PART ${s.id} LOCKED`, `First complete Story ${userMeta.completedStory + 1} to unlock Part ${s.id}.`); return; }
+            if (st === 'unreleased') { HorrorAudio.playLockSFX(); openNoticeModal("COMING SOON", `Part ${s.id} arrives in an upcoming monthly update.`); return; }
+            HorrorAudio.playClickSFX(); userMeta.selectedStory = s.id; saveMetadata(); renderStoryList(); renderStoryDetail();
+          });
+          c.appendChild(card);
+        });
+      }
+
+      function renderStoryDetail() {
+        const s = getStoryById(userMeta.selectedStory), st = getStoryState(s);
+        document.getElementById('detail-part-tag').textContent = `PART ${String(s.id).padStart(2, '0')} / 20`;
+        document.getElementById('detail-version-tag').textContent = `v${s.version}`;
+        document.getElementById('detail-title').textContent = s.title;
+        document.getElementById('detail-briefing').textContent = s.briefing;
+        document.getElementById('detail-status-pill').textContent = st === 'solved' ? "Case Closed" : "Active Case";
+
+        const bn = needsBaseDownload(), pn = needsStoryDownload(s);
+        document.getElementById('cache-base-status').textContent = bn ? `Needs Download (${appManifest.baseMap.sizeMB} MB)` : `Cached (v${userMeta.installedBaseVersion})`;
+        document.getElementById('cache-part-status').textContent = pn ? "Needs Download" : `Ready (v${userMeta.installedStoryVersion})`;
+
+        const btn = document.getElementById('btn-main-action'), txt = document.getElementById('btn-main-text');
+        btn.disabled = isDownloading;
+        btn.classList.remove('btn-horror-primary', 'btn-horror-download', 'btn-horror-locked');
+        if (isDownloading) { btn.classList.add('btn-horror-locked'); txt.textContent = "DOWNLOADING..."; }
+        else if (bn || pn) { btn.classList.add('btn-horror-download'); txt.textContent = `DOWNLOAD ASSETS (${(bn ? appManifest.baseMap.sizeMB : 0) + (pn ? (s.sizeMB || 1) : 0)} MB)`; }
+        else { btn.classList.add('btn-horror-primary'); txt.textContent = st === 'solved' ? `REPLAY PART ${s.id}` : `START PART ${s.id}`; }
+      }
+
+      function openNoticeModal(t, m) { document.getElementById('notice-title').textContent = t; document.getElementById('notice-message').textContent = m; openModal('modal-notice'); }
+      function openModal(id) { const e = document.getElementById(id); e.classList.remove('hidden'); e.classList.add('flex'); }
+      function closeModal(id) { const e = document.getElementById(id); e.classList.add('hidden'); e.classList.remove('flex'); }
+      let toastTimer = null;
+      function showToast(msg) {
+        const b = document.getElementById('toast-box');
+        document.getElementById('toast-message').textContent = msg;
+        b.classList.remove('opacity-0'); b.classList.add('opacity-100');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { b.classList.remove('opacity-100'); b.classList.add('opacity-0'); }, 2600);
+      }
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+      function renderRewardsInventory() {
+        document.getElementById('inv-battery-count').textContent = userMeta.inventoryRewards.extraBatteries;
+        document.getElementById('inv-hint-count').textContent = userMeta.inventoryRewards.clueHints;
+        document.getElementById('inv-lockpick-count').textContent = userMeta.inventoryRewards.lockpicks;
+      }
+
+      function bindUIEvents() {
+        document.getElementById('btn-audio-toggle').addEventListener('click', () => HorrorAudio.toggle());
+        document.getElementById('btn-main-action').addEventListener('click', async () => {
+          const s = getStoryById(userMeta.selectedStory);
+          if (needsBaseDownload() || needsStoryDownload(s)) { HorrorAudio.playClickSFX(); await downloadAndSwapAssets(s); }
+          else { await HorrorAudio.ensureReady(true); HorrorAudio.playStartBoomSFX(); await GameWorld.start(s); }
+        });
+
+        const openSettings = () => { HorrorAudio.playClickSFX(); updateStorageEstimate(); syncFullscreenUI(); openModal('modal-settings'); };
+        document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+        document.getElementById('btn-game-settings').addEventListener('click', openSettings);
+        document.getElementById('btn-close-settings').addEventListener('click', () => closeModal('modal-settings'));
+        document.getElementById('btn-toggle-fullscreen').addEventListener('click', toggleFullscreenMode);
+        document.addEventListener('fullscreenchange', syncFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+        document.getElementById('btn-exit-to-lobby').addEventListener('click', () => GameWorld.exitToLobby());
+
+        document.querySelectorAll('.gfx-opt-btn').forEach((b) => b.addEventListener('click', () => { userMeta.settings.graphics = b.dataset.gfx; saveMetadata(); applyGraphicsSettings(); }));
+        document.querySelectorAll('.fps-opt-btn').forEach((b) => b.addEventListener('click', () => { userMeta.settings.fpsCap = Number(b.dataset.fps); saveMetadata(); applyGraphicsSettings(); }));
+        document.querySelectorAll('.touch-opt-btn').forEach((b) => b.addEventListener('click', () => { userMeta.settings.touchMode = b.dataset.touch; saveMetadata(); applyGraphicsSettings(); }));
+
+        const vs = document.getElementById('slider-volume');
+        vs.value = userMeta.settings.volume;
+        document.getElementById('settings-vol-val').textContent = `${userMeta.settings.volume}%`;
+        vs.addEventListener('input', (e) => { userMeta.settings.volume = Number(e.target.value); document.getElementById('settings-vol-val').textContent = `${userMeta.settings.volume}%`; HorrorAudio.updateVolume(); saveMetadata(); });
+
+        document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+          await safeCacheDelete(CONFIG.CACHE_BASE_NAME); await safeCacheDelete(CONFIG.CACHE_PART_NAME);
+          userMeta.installedBaseVersion = null; userMeta.installedStoryId = null; userMeta.installedStoryVersion = null;
+          saveMetadata(); renderStoryList(); renderStoryDetail(); updateStorageEstimate();
+          showToast("Cache cleared. Progress safe!");
+        });
+
+        document.getElementById('btn-close-notice').addEventListener('click', () => closeModal('modal-notice'));
+        document.getElementById('btn-open-rewards').addEventListener('click', () => { renderRewardsInventory(); openModal('modal-rewards'); });
+        document.getElementById('btn-close-rewards').addEventListener('click', () => closeModal('modal-rewards'));
+        document.querySelectorAll('.btn-watch-ad').forEach((b) => b.addEventListener('click', () => {
+          if (typeof window.adBreak === 'function') {
+            window.adBreak({ type: 'reward', name: b.dataset.reward, adViewed: () => { userMeta.inventoryRewards[b.dataset.reward]++; saveMetadata(); renderRewardsInventory(); renderStoryList(); } });
+          } else openNoticeModal("AD NETWORK NOT LINKED", "Connect Google H5 Games Ads / AdMob SDK when publishing live.");
+        }));
+
+        document.getElementById('btn-call-accept').addEventListener('click', () => GameWorld.acceptIncomingCall());
+        document.getElementById('btn-call-decline').addEventListener('click', () => GameWorld.declineIncomingCall());
+        document.getElementById('gta-subtitle-wrap').addEventListener('click', () => GameWorld.advanceSubtitle());
+        document.getElementById('btn-case-accept').addEventListener('click', () => GameWorld.acceptCaseAndStartPlay());
+        document.getElementById('btn-case-reject').addEventListener('click', () => GameWorld.rejectCaseAndFirePlayer());
+        document.getElementById('btn-mission-retry').addEventListener('click', () => GameWorld.retryMission());
+        document.getElementById('btn-mission-lobby').addEventListener('click', () => GameWorld.exitToLobby());
+        document.getElementById('btn-pass-continue').addEventListener('click', () => { closeModal('modal-mission-passed'); GameWorld.phase = 'playing'; });
+        document.getElementById('btn-pass-lobby').addEventListener('click', () => GameWorld.exitToLobby());
+
+        document.getElementById('btn-hud-inv').addEventListener('click', () => GameWorld.toggleInventory());
+        document.getElementById('btn-close-inventory').addEventListener('click', () => GameWorld.toggleInventory());
+        document.getElementById('btn-inv-read-mh').addEventListener('click', () => { GameWorld.toggleInventory(); GameWorld.readLetterAction(); });
+        document.getElementById('btn-inv-drop-mh').addEventListener('click', () => GameWorld.dropMainHandItem());
+        document.getElementById('btn-close-letter').addEventListener('click', () => GameWorld.closeLetterModal());
+
+        const bindTouch = (id, fn) => {
+          const el = document.getElementById(id);
+          el.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+          el.addEventListener('click', fn);
+        };
+        bindTouch('touch-btn-jump', () => GameWorld.triggerJump());
+        bindTouch('touch-btn-crouch', () => GameWorld.toggleCrouch());
+        bindTouch('touch-btn-pick', () => GameWorld.pickUpAimedItem());
+        bindTouch('touch-btn-use', () => GameWorld.useItemOnLock());
+        bindTouch('touch-btn-read', () => GameWorld.readLetterAction());
+        bindTouch('touch-btn-drop', () => GameWorld.dropMainHandItem());
+        bindTouch('touch-btn-inv', () => GameWorld.toggleInventory());
+        bindTouch('touch-btn-torch', () => GameWorld.toggleFlashlight());
+        bindTouch('touch-btn-sprint', () => {
+          GameWorld.touchSprint = !GameWorld.touchSprint;
+          document.getElementById('touch-btn-sprint').classList.toggle('active-btn', GameWorld.touchSprint);
+        });
+
+        window.addEventListener('resize', () => {
+          resizeBackdropCanvas();
+          if (renderer) renderer.setSize(window.innerWidth, window.innerHeight);
+          if (lobbyCamera) { lobbyCamera.aspect = window.innerWidth / window.innerHeight; lobbyCamera.updateProjectionMatrix(); }
+          if (GameWorld.camera) { GameWorld.camera.aspect = window.innerWidth / window.innerHeight; GameWorld.camera.updateProjectionMatrix(); }
+          GameWorld.updateMobileControlsVisibility();
+        });
+      }
+
+      window.onload = async function () {
+        try {
+          resizeBackdropCanvas();
+          initSharedRendererAndLobby();
+          bindUIEvents();
+          await loadRemoteManifest();
+          renderStoryList();
+          renderStoryDetail();
+          renderRewardsInventory();
+          syncFullscreenUI();
+          lastFrameTime = performance.now();
+          animate(lastFrameTime);
+        } catch (err) { console.error(err); }
+      };
+    })();
+  </script>
+</body>
+</html>
