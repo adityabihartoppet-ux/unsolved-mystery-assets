@@ -1,0 +1,225 @@
+{
+  "version": "1.0.0",
+  "latestReleased": 1,
+  "wasmModule": null,
+  "baseModels": {
+  "version": "1.0.0",
+  "sizeMB": 20,
+  "files": [
+    "base/v1.0.0/character.glb",
+    "base/v1.0.0/map.glb"
+  ]
+},
+"models": {
+  "map": {
+    "worldHalfSize": 110,
+    "autoFit": false,
+    "scale": 1,
+    "autoGround": true,
+    "centerXZ": true,
+    "spawn": { "x": 0, "y": 0, "z": 0 },
+    "rotation": { "x": 0, "y": 0, "z": 0 },
+    "skyColor": "#070a10",
+    "fogDensity": 0.011,
+    "ambientIntensity": 0.85,
+    "sunIntensity": 1.05
+  },
+  "character": {
+    "autoFit": true,
+    "targetHeight": 1.82,
+    "spawn": { "x": 0, "y": 0, "z": 22 },
+    "rotation": { "x": 0, "y": 3.14159, "z": 0 },
+    "colliderRadius": 0.45,
+    "walkSpeed": 4.8,
+    "sprintSpeed": 8.6,
+    "crouchSpeed": 2.5,
+    "jumpForce": 6.8,
+    "gravity": 18.5,
+    "cameraDistance": 4.6,
+    "cameraStandHeight": 1.95,
+    "cameraCrouchHeight": 1.35
+  }
+},
+"animations": {
+  "idle": { "aliases": ["idle", "stand"], "loop": true, "fade": 0.18, "speed": 1.0 },
+  "walk": { "aliases": ["walk"], "loop": true, "fade": 0.16, "speed": 1.0 },
+  "sprint": { "aliases": ["sprint", "run"], "loop": true, "fade": 0.15, "speed": 1.15 },
+  "crouch": { "aliases": ["crouch", "sneak"], "loop": true, "fade": 0.18, "speed": 1.0 },
+  "jump": { "aliases": ["jump"], "loop": false, "fade": 0.12, "speed": 1.0, "duration": 0.55 },
+  "pickup": { "aliases": ["pick", "grab"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.65 },
+  "interact": { "aliases": ["open", "use", "push"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.55 },
+  "read_letter": { "aliases": ["read", "letter"], "loop": false, "fade": 0.18, "speed": 1.0, "duration": 1.2 },
+  "phone_talk": { "aliases": ["phone", "call", "talk"], "loop": true, "fade": 0.18, "speed": 1.0, "lockMovement": true }
+},
+"interactables": [
+  {
+    "id": "cabin_door",
+    "meshName": "DOOR_StationCabin",
+    "type": "door",
+    "label": "Cabin Door",
+    "axis": "y",
+    "openAngle": 95,
+    "speed": 6.5,
+    "locked": false,
+    "maxDistance": 3.4
+  },
+{
+  "id": "inspector_drawer",
+  "meshName": "DRAWER_InspectorDesk",
+  "type": "drawer",
+  "label": "Desk Drawer",
+  "axis": "z",
+  "slideDistance": 0.45,
+"speed": 7.0,
+"locked": false,
+"maxDistance": 3.0
+},
+{
+"id": "haveli_key",
+"meshName": "PICKUP_HaveliKey",
+"type": "pickup",
+"label": "Brass Haveli Key",
+"itemType": "key",
+"description": "Heavy brass key for the Thakur Haveli main gate.",
+"maxDistance": 3.0
+},
+{
+"id": "dispatch_memo",
+"meshName": "CLUE_DispatchMemo",
+"type": "inspect",
+"label": "CID Incident Memo",
+"content": "CASE #01 — THAKUR HAVELI\nSeven guests found dead inside the locked courtyard. No signs of forced entry. Inspect the premises and report findings to HQ.",
+"maxDistance": 3.0
+},
+{
+"id": "haveli_main_gate",
+"meshName": "DOOR_HaveliGate",
+"type": "door",
+"label": "Thakur Haveli Gate",
+"axis": "y",
+"openAngle": 100,
+"speed": 4.5,
+"locked": true,
+"requiredKeyId": "haveli_key",
+"consumeKey": true,
+"lockedMessage": "Gate is locked. Equip Brass Haveli Key in Main Hand.",
+"maxDistance": 4.0
+},
+{
+"id": "courtyard_switch",
+"meshName": "SWITCH_CourtyardPower",
+"type": "switch",
+"label": "Power Breaker",
+"axis": "x",
+"toggleAngle": 40,
+"linkedTargetId": "cabin_door",
+"maxDistance": 3.0
+}
+],
+"chapters": [
+{
+"id": 1,
+"title": "The Unknown Case",
+"briefing": "Answer the CID dispatch call inside your station cabin and investigate Thakur Haveli.",
+"missions": [
+{
+"id": "m1_dispatch",
+"title": "CID DISPATCH",
+"steps": [
+{
+"type": "delay",
+"seconds": 1.5,
+"objective": "Starting duty inside the CID Station cabin..."
+},
+{
+"type": "phone_call",
+"objective": "Answer the incoming call from your Senior Officer.",
+"callerName": "Senior Officer Vikram",
+"callerSubtitle": "CID Headquarters • Urgent",
+"declineFailure": {
+"title": "MISSION FAILED",
+"letterHeader": "DISMISSAL NOTICE — CID HEADQUARTERS",
+"letterBody": "Inspector Aditya, you declined an urgent emergency dispatch call on duty. Your badge has been revoked."
+},
+"dialogues": [
+{ "speaker": "Senior Officer", "text": "Aditya, are you at your desk? We have an emergency.", "duration": 4.0 },
+{ "speaker": "Inspector Aditya", "text": "Yes sir, I am in the cabin. What happened?", "duration": 3.0 },
+{ "speaker": "Senior Officer", "text": "Seven guests went to Thakur Haveli last night. All seven were found dead with no sign of forced entry.", "duration": 5.5 },
+{ "speaker": "Senior Officer", "text": "You are taking lead on this case. Head to Thakur Haveli immediately. Are you in?", "duration": 4.8 }
+],
+"choice": {
+"prompt": "Accept the Thakur Haveli Investigation?",
+"acceptLabel": "ACCEPT CASE",
+"rejectLabel": "REJECT CASE",
+"rejectFailure": {
+"title": "MISSION FAILED",
+"letterHeader": "TERMINATION LETTER — CID HEADQUARTERS",
+"letterBody": "Inspector Aditya, refusing a direct CID investigation order is grounds for immediate termination."
+}
+},
+"toast": "Case Accepted"
+}
+]
+},
+{
+"id": "m2_haveli_entry",
+"title": "THAKUR HAVELI",
+"steps": [
+{
+"type": "interact_target",
+"targetId": "inspector_drawer",
+"requiredEvent": "drawer_open",
+"objective": "Open your desk drawer to check for the Haveli key."
+},
+{
+"type": "collect_item",
+"itemId": "haveli_key",
+"objective": "Pick up the Brass Haveli Key [Q]."
+},
+{
+"type": "goto_zone",
+"target": { "x": 0, "z": -42 },
+"radius": 6.0,
+"label": "Thakur Haveli Gate",
+"objective": "Travel down the road to Thakur Haveli."
+},
+{
+"type": "interact_target",
+"targetId": "haveli_main_gate",
+"requiredEvent": "unlock",
+"objective": "Equip the Brass Haveli Key and unlock the Thakur Haveli Gate [F]."
+},
+{
+"type": "complete_chapter",
+"summary": "You unlocked Thakur Haveli and began the investigation. Part 02 unlocked."
+}
+]
+}
+]
+},
+{
+"id": 2,
+"title": "Chapter 02",
+"briefing": "Story update pending.",
+"missions": []
+},
+{
+"id": 3,
+"title": "Chapter 03",
+"briefing": "Story update pending.",
+"missions": []
+},
+{
+"id": 4,
+"title": "Chapter 04",
+"briefing": "Story update pending.",
+"missions": []
+},
+{
+"id": 5,
+"title": "Chapter 05 — Finale",
+"briefing": "Final mystery resolution — update pending.",
+"missions": []
+}
+]
+}
