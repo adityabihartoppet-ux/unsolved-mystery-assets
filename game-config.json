@@ -1,9 +1,9 @@
 {
-"version": "1.0.1",
+"version": "1.0.2",
 "latestReleased": 1,
 "wasmModule": null,
 "baseModels": {
-"version": "1.0.1",
+"version": "1.0.2",
 "sizeMB": 20,
 "files": [
 "base/v1.0.0/character.glb",
