@@ -1,75 +1,76 @@
 {
-  "version": "1.0.0",
-  "latestReleased": 1,
-  "wasmModule": null,
-  "baseModels": {
-  "version": "1.0.0",
-  "sizeMB": 20,
-  "files": [
-    "base/v1.0.0/character.glb",
-    "base/v1.0.0/map.glb"
-  ]
+"version": "1.0.1",
+"latestReleased": 1,
+"wasmModule": null,
+"baseModels": {
+"version": "1.0.1",
+"sizeMB": 20,
+"files": [
+"base/v1.0.0/character.glb",
+"base/v1.0.0/map.glb"
+]
 },
 "models": {
-  "map": {
-    "worldHalfSize": 110,
-    "autoFit": false,
-    "scale": 1,
-    "autoGround": true,
-    "centerXZ": true,
-    "spawn": { "x": 0, "y": 0, "z": 0 },
-    "rotation": { "x": 0, "y": 0, "z": 0 },
-    "skyColor": "#070a10",
-    "fogDensity": 0.011,
-    "ambientIntensity": 0.85,
-    "sunIntensity": 1.05
-  },
-  "character": {
-    "autoFit": true,
-    "targetHeight": 1.82,
-    "spawn": { "x": 0, "y": 0, "z": 22 },
-    "rotation": { "x": 0, "y": 3.14159, "z": 0 },
-    "colliderRadius": 0.45,
-    "walkSpeed": 4.8,
-    "sprintSpeed": 8.6,
-    "crouchSpeed": 2.5,
-    "jumpForce": 6.8,
-    "gravity": 18.5,
-    "cameraDistance": 4.6,
-    "cameraStandHeight": 1.95,
-    "cameraCrouchHeight": 1.35
-  }
+"map": {
+"worldHalfSize": 110,
+"autoFit": false,
+"scale": 1,
+"autoGround": false,
+"centerXZ": false,
+"maxEmbeddedLights": 6,
+"spawn": { "x": 0, "y": 0, "z": 0 },
+"rotation": { "x": 0, "y": 0, "z": 0 },
+"skyColor": "#070a10",
+"fogDensity": 0.011,
+"ambientIntensity": 0.85,
+"sunIntensity": 1.05
+},
+"character": {
+"autoFit": true,
+"targetHeight": 1.82,
+"spawn": { "x": 0, "y": 0, "z": 0 },
+"rotation": { "x": 0, "y": 3.14159, "z": 0 },
+"colliderRadius": 0.60,
+"walkSpeed": 4.8,
+"sprintSpeed": 8.6,
+"crouchSpeed": 2.5,
+"jumpForce": 6.8,
+"gravity": 18.5,
+"cameraDistance": 4.6,
+"cameraStandHeight": 1.95,
+"cameraCrouchHeight": 1.35
+}
 },
 "animations": {
-  "idle": { "aliases": ["idle", "stand"], "loop": true, "fade": 0.18, "speed": 1.0 },
-  "walk": { "aliases": ["walk"], "loop": true, "fade": 0.16, "speed": 1.0 },
-  "sprint": { "aliases": ["sprint", "run"], "loop": true, "fade": 0.15, "speed": 1.15 },
-  "crouch": { "aliases": ["crouch", "sneak"], "loop": true, "fade": 0.18, "speed": 1.0 },
-  "jump": { "aliases": ["jump"], "loop": false, "fade": 0.12, "speed": 1.0, "duration": 0.55 },
-  "pickup": { "aliases": ["pick", "grab"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.65 },
-  "interact": { "aliases": ["open", "use", "push"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.55 },
-  "read_letter": { "aliases": ["read", "letter"], "loop": false, "fade": 0.18, "speed": 1.0, "duration": 1.2 },
-  "phone_talk": { "aliases": ["phone", "call", "talk"], "loop": true, "fade": 0.18, "speed": 1.0, "lockMovement": true }
+"idle": { "aliases": ["idle", "stand"], "loop": true, "fade": 0.18, "speed": 1.0 },
+"walk": { "aliases": ["walk", "move"], "loop": true, "fade": 0.16, "speed": 1.0 },
+"sprint": { "aliases": ["sprint", "run"], "loop": true, "fade": 0.15, "speed": 1.15 },
+"crouch": { "aliases": ["crouch", "sneak"], "loop": true, "fade": 0.18, "speed": 1.0 },
+"jump": { "aliases": ["jump"], "loop": false, "fade": 0.12, "speed": 1.0, "duration": 0.55 },
+"pickup": { "aliases": ["pick", "grab"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.65 },
+"interact": { "aliases": ["open", "use", "push"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.55 },
+"read_letter": { "aliases": ["read", "letter"], "loop": false, "fade": 0.18, "speed": 1.0, "duration": 1.2 },
+"phone_talk": { "aliases": ["phone", "call", "talk"], "loop": true, "fade": 0.18, "speed": 1.0, "lockMovement": true }
 },
 "interactables": [
-  {
-    "id": "cabin_door",
-    "meshName": "DOOR_StationCabin",
-    "type": "door",
-    "label": "Cabin Door",
-    "axis": "y",
-    "openAngle": 95,
-    "speed": 6.5,
-    "locked": false,
-    "maxDistance": 3.4
-  },
 {
-  "id": "inspector_drawer",
-  "meshName": "DRAWER_InspectorDesk",
-  "type": "drawer",
-  "label": "Desk Drawer",
-  "axis": "z",
-  "slideDistance": 0.45,
+"id": "cabin_door",
+"meshName": "DOOR_StationCabin",
+"type": "door",
+"label": "Cabin Door",
+"axis": "y",
+"openAngle": 95,
+"speed": 6.5,
+"locked": false,
+"maxDistance": 3.4
+},
+{
+"id": "inspector_drawer",
+"meshName": "DRAWER_InspectorDesk",
+"type": "drawer",
+"label": "Desk Drawer",
+"axis": "z",
+"slideDistance": 0.45,
 "speed": 7.0,
 "locked": false,
 "maxDistance": 3.0
