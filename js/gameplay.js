@@ -174,6 +174,7 @@
     dialogueTimer: 0,
     callElapsed: 0,
     callTimerInterval: null,
+    branchDialogues: null,
 
     startChapter(chapter) {
       this.reset();
@@ -199,6 +200,7 @@
       this.dialogueIdx = 0;
       this.dialogueTimer = 0;
       this.callElapsed = 0;
+      this.branchDialogues = null;
       GameWorld.setWaypoint(null);
     },
 
@@ -326,11 +328,13 @@
       this.beginStep(this.stepIdx + 1);
     },
 
-    /* --- Phone Call Step Logic --- */
+    /* --- Phone Call / In-Person Conversation Step Logic --- */
     startPhoneCallStep(step) {
       GameWorld.setPhase('phone');
       this.phoneState = 'ringing';
       this.dialogueIdx = 0;
+      this.branchDialogues = null;
+      this.callElapsed = 0;
 
       const nameEl = document.getElementById('phone-caller-name');
       const subEl = document.getElementById('phone-caller-sub');
@@ -341,14 +345,18 @@
       const boxEl = document.getElementById('gta-phone-box');
 
       if (nameEl) nameEl.textContent = step.callerName || "CID Dispatch";
-      if (subEl) subEl.textContent = step.callerSubtitle || "Incoming Call";
-      if (badgeEl) badgeEl.textContent = "INCOMING CALL";
-      if (actionsEl) actionsEl.classList.remove('hidden');
+      if (subEl) subEl.textContent = step.callerSubtitle || (step.autoAnswer ? "In Person" : "Incoming Call");
+      if (badgeEl) badgeEl.textContent = step.badge || "INCOMING CALL";
+      if (actionsEl) actionsEl.classList.toggle('hidden', Boolean(step.autoAnswer));
       if (liveEl) { liveEl.classList.add('hidden'); liveEl.classList.remove('flex'); }
-      if (shellEl) shellEl.classList.add('phone-ring-anim');
+      if (shellEl) shellEl.classList.toggle('phone-ring-anim', !step.autoAnswer);
       if (boxEl) boxEl.classList.remove('hidden');
 
-      HorrorAudio.startPhoneRing();
+      if (step.autoAnswer) {
+        this.acceptPhoneCall();
+      } else {
+        HorrorAudio.startPhoneRing();
+      }
     },
 
     acceptPhoneCall() {
@@ -360,19 +368,25 @@
       this.phoneState = 'talking';
       this.dialogueIdx = 0;
       this.callElapsed = 0;
+      this.branchDialogues = null;
 
-      if (GameWorld.playerAnim) GameWorld.playerAnim.play('phone_talk');
+      if (GameWorld.playerAnim) {
+        if (this.activeStep.autoAnswer) GameWorld.playerAnim.play('idle', true);
+        else GameWorld.playerAnim.play('phone_talk');
+      }
 
       const shellEl = document.getElementById('gta-phone-shell');
       const badgeEl = document.getElementById('phone-state-badge');
       const actionsEl = document.getElementById('phone-ring-actions');
       const liveEl = document.getElementById('phone-live-status');
       const timerEl = document.getElementById('phone-call-timer');
+      const liveLabelEl = document.getElementById('phone-live-label');
 
       if (shellEl) shellEl.classList.remove('phone-ring-anim');
-      if (badgeEl) badgeEl.textContent = "CONNECTED";
+      if (badgeEl) badgeEl.textContent = this.activeStep.connectedBadge || (this.activeStep.autoAnswer ? (this.activeStep.badge || "IN PERSON") : "CONNECTED");
       if (actionsEl) actionsEl.classList.add('hidden');
       if (liveEl) { liveEl.classList.remove('hidden'); liveEl.classList.add('flex'); }
+      if (liveLabelEl) liveLabelEl.textContent = this.activeStep.liveLabel || (this.activeStep.autoAnswer ? "IN PERSON" : "CONNECTED");
       if (timerEl) timerEl.textContent = "00:00";
 
       this.callTimerInterval = setInterval(() => {
@@ -397,9 +411,12 @@
     },
 
     showCurrentDialogue() {
-      const lines = (this.activeStep && Array.isArray(this.activeStep.dialogues)) ? this.activeStep.dialogues : [];
+      const lines = this.branchDialogues || ((this.activeStep && Array.isArray(this.activeStep.dialogues)) ? this.activeStep.dialogues : []);
       if (this.dialogueIdx >= lines.length) {
-        if (this.activeStep && this.activeStep.choice) {
+        if (this.branchDialogues) {
+          this.branchDialogues = null;
+          this.finishPhoneCall();
+        } else if (this.activeStep && this.activeStep.choice) {
           this.showChoicePrompt(this.activeStep.choice);
         } else {
           this.finishPhoneCall();
@@ -446,16 +463,36 @@
     },
 
     acceptChoice() {
-      if (this.phoneState !== 'choice') return;
+      if (this.phoneState !== 'choice' || !this.activeStep) return;
       HorrorAudio.playPickupBeep();
-      this.finishPhoneCall();
+      const choice = this.activeStep.choice || {};
+      if (Array.isArray(choice.acceptDialogues) && choice.acceptDialogues.length) {
+        const boxEl = document.getElementById('case-choice-box');
+        if (boxEl) boxEl.classList.add('hidden');
+        this.branchDialogues = choice.acceptDialogues;
+        this.dialogueIdx = 0;
+        this.phoneState = 'talking';
+        this.showCurrentDialogue();
+      } else {
+        this.finishPhoneCall();
+      }
     },
 
     rejectChoice() {
       if (this.phoneState !== 'choice' || !this.activeStep || !this.activeStep.choice) return;
-      const fail = this.activeStep.choice.rejectFailure;
+      const choice = this.activeStep.choice;
+      const fail = choice.rejectFailure;
       if (fail) {
         GameWorld.triggerMissionFailed(fail.title, fail.letterHeader, fail.letterBody);
+        return;
+      }
+      if (Array.isArray(choice.rejectDialogues) && choice.rejectDialogues.length) {
+        const boxEl = document.getElementById('case-choice-box');
+        if (boxEl) boxEl.classList.add('hidden');
+        this.branchDialogues = choice.rejectDialogues;
+        this.dialogueIdx = 0;
+        this.phoneState = 'talking';
+        this.showCurrentDialogue();
       } else {
         this.finishPhoneCall();
       }
@@ -463,6 +500,7 @@
 
     finishPhoneCall() {
       this.phoneState = 'idle';
+      this.branchDialogues = null;
       this.clearTimers();
       this.hidePhoneAndChoiceUI();
       if (GameWorld.playerAnim) GameWorld.playerAnim.play('idle', true);
@@ -547,7 +585,9 @@
 
     // Loaded entities
     mapRoot: null,
+    propsGroup: null,
     colliders: [],
+    groundZones: [],
     interactables: new InteractableManager(),
     playerRoot: null,
     playerAnim: null,
@@ -678,6 +718,10 @@
 
         this.worldHalfSize = Number(mapCfg.worldHalfSize) || 110;
         this.playerRadius = Number(charCfg.colliderRadius) || 0.45;
+        this.groundZones = [
+          ...(Array.isArray(cfg.groundZones) ? cfg.groundZones : []),
+          ...(Array.isArray(chapter.groundZones) ? chapter.groundZones : [])
+        ].filter((g) => g && Number.isFinite(Number(g.y)) && Number(g.y) > 0);
         this.speeds = {
           move: Number(charCfg.moveSpeed || charCfg.walkSpeed) || 3.2,
           run: Number(charCfg.runSpeed || charCfg.sprintSpeed) || 6.4,
@@ -737,11 +781,43 @@
         // Extract `COLLIDER_*` meshes & auto-bind `DOOR_`, `DRAWER_`, `SWITCH_`, `PICKUP_`, `CLUE_`
         this.setLoadingProgress(62, "Indexing doors, drawers & colliders...");
         this.colliders = ModelManager.extractColliders(this.mapRoot);
+
+        // Optional config-driven map collider tweaks (e.g. a decorative plant blocking a doorway)
+        const ignoredColliderIds = new Set([
+          ...(Array.isArray(cfg.ignoreMapColliders) ? cfg.ignoreMapColliders : []),
+          ...(Array.isArray(chapter.ignoreMapColliders) ? chapter.ignoreMapColliders : [])
+        ]);
+        if (ignoredColliderIds.size) {
+          this.colliders = this.colliders.filter((c) => !c || !ignoredColliderIds.has(c.id));
+        }
+        const hiddenMapNodeNames = new Set([
+          ...(Array.isArray(cfg.hiddenMapNodes) ? cfg.hiddenMapNodes : []),
+          ...(Array.isArray(chapter.hiddenMapNodes) ? chapter.hiddenMapNodes : [])
+        ]);
+        if (hiddenMapNodeNames.size) {
+          this.mapRoot.traverse((node) => {
+            if (node && node.name && hiddenMapNodeNames.has(node.name)) node.visible = false;
+          });
+        }
+
+        const chapterInteractables = Array.isArray(chapter.interactables) ? chapter.interactables : [];
+        const overriddenIds = new Set(chapterInteractables.map((c) => c && c.id).filter(Boolean));
         const mergedInteractables = [
-          ...(cfg.interactables || []),
-          ...(Array.isArray(chapter.interactables) ? chapter.interactables : [])
+          ...(cfg.interactables || []).filter((c) => !c || !c.id || !overriddenIds.has(c.id)),
+          ...chapterInteractables
         ];
         this.interactables.bindFromMapAndJSON(this.mapRoot, mergedInteractables, this.colliders);
+
+        // Virtual story props spawned from config (haveli courtyard, stalls, NPCs, markers)
+        this.propsGroup = new THREE.Group();
+        this.propsGroup.name = 'VirtualStoryProps';
+        this.scene.add(this.propsGroup);
+        this.interactables.bindVirtualProps(this.propsGroup, mergedInteractables, this.colliders);
+
+        // Chapter starts with specific doors already unlocked & open (e.g. Haveli gate after Ch1)
+        if (Array.isArray(chapter.initiallyOpen)) {
+          chapter.initiallyOpen.forEach((id) => this.interactables.setOpenImmediately(id));
+        }
 
         // 2. Load Player Character (`character.glb`)
         this.setLoadingProgress(80, "Loading character.glb...");
@@ -1150,7 +1226,19 @@
      * colliders and outer world bounds. Returns the maximum wall-safe distance
      * from the player along unit direction (dirX, dirZ).
      */
-    computeSafeCameraDistance(originX, originZ, dirX, dirZ, maxDist) {
+    getGroundHeight(x, z) {
+    let height = 0;
+    for (let i = 0; i < this.groundZones.length; i++) {
+      const g = this.groundZones[i];
+      if (x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ) {
+        const y = Number(g.y);
+        if (y > height) height = y;
+      }
+    }
+    return height;
+  },
+
+  computeSafeCameraDistance(originX, originZ, dirX, dirZ, maxDist) {
       let bestDist = maxDist;
       const m = this.camCollisionMargin;
 
@@ -1321,15 +1409,21 @@
           }
         }
 
-        // Vertical jump & gravity
+        // Vertical jump & gravity (with optional raised interior floors)
+        const groundY = this.getGroundHeight(this.playerRoot.position.x, this.playerRoot.position.z);
         if (!this.isGrounded || this.velocityY !== 0) {
           this.playerRoot.position.y += this.velocityY * dt;
           this.velocityY -= this.speeds.gravity * dt;
-          if (this.playerRoot.position.y <= 0) {
-            this.playerRoot.position.y = 0;
+          if (this.velocityY <= 0 && this.playerRoot.position.y <= groundY) {
+            this.playerRoot.position.y = groundY;
             this.velocityY = 0;
             this.isGrounded = true;
           }
+        } else if (Math.abs(this.playerRoot.position.y - groundY) > 0.002) {
+          // Smoothly step up/down when crossing onto raised floors (e.g. house interiors)
+          const stepAlpha = 1 - Math.exp(-16.0 * dt);
+          this.playerRoot.position.y = WasmBridge.lerp(this.playerRoot.position.y, groundY, stepAlpha);
+          if (Math.abs(this.playerRoot.position.y - groundY) < 0.004) this.playerRoot.position.y = groundY;
         }
 
         // Update live WASM waypoint distance readout
@@ -1426,6 +1520,7 @@
     disposeScene() {
       this.interactables.clear();
       this.colliders = [];
+      this.groundZones = [];
       this.waypointMesh = null;
       this.waypointData = null;
 
@@ -1439,6 +1534,7 @@
       });
       this.scene = null;
       this.mapRoot = null;
+      this.propsGroup = null;
       this.playerRoot = null;
       this.playerAnim = null;
       this.playerFlashlight = null;

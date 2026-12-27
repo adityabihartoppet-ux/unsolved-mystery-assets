@@ -413,8 +413,9 @@
       </div>
 
       <!-- Center Subtle Character Stage Hint -->
-      <div class="hidden md:block text-[10px] font-mono-ui tracking-[0.22em] uppercase text-slate-500 pointer-events-none">
-        <span id="hud-char-hint">DRAG TO ROTATE 360°</span>
+      <div class="flex flex-col items-center gap-1 text-[10px] font-mono-ui tracking-[0.22em] uppercase text-slate-500 pointer-events-none">
+        <span id="hud-char-hint" class="hidden md:block">DRAG TO ROTATE 360°</span>
+        <span id="hud-credit" class="text-slate-400/80 tracking-[0.18em]">CREATED BY ADITYA · @adityabihartoppet-ux</span>
       </div>
 
       <!-- Bottom-Right Free Fire-Style Action Dock -->
@@ -528,7 +529,7 @@
           <button id="btn-call-decline" class="py-2 bg-red-700 hover:bg-red-600 text-white font-game font-bold text-sm uppercase cursor-pointer">Decline [X]</button>
         </div>
         <div id="phone-live-status" class="hidden w-full flex-col items-center gap-1">
-          <div class="font-mono-ui text-xs text-emerald-400">CONNECTED • <span id="phone-call-timer">00:00</span></div>
+          <div class="font-mono-ui text-xs text-emerald-400"><span id="phone-live-label">CONNECTED</span> • <span id="phone-call-timer">00:00</span></div>
           <div class="text-[10px] text-slate-400">[SPACE] Next line</div>
         </div>
       </div>
@@ -724,9 +725,9 @@
 
   <!-- Mission Passed Modal -->
   <div id="modal-mission-passed" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="tac-panel max-w-lg w-full p-6 text-center border-t-2 border-t-emerald-500">
+    <div class="tac-panel max-w-lg w-full max-h-[88vh] overflow-y-auto custom-scroll p-6 text-center border-t-2 border-t-emerald-500">
       <div class="font-game text-3xl font-bold tracking-widest text-emerald-400 uppercase mb-2" id="pass-title">MISSION PASSED</div>
-      <p id="pass-summary" class="text-sm text-slate-200 leading-relaxed mb-6 font-mono-ui"></p>
+      <p id="pass-summary" class="text-sm text-slate-200 leading-relaxed mb-6 font-mono-ui text-left whitespace-pre-line"></p>
       <div class="grid grid-cols-2 gap-2.5">
         <button id="btn-pass-continue" class="btn-tac py-2.5 font-game text-sm font-bold uppercase">EXPLORE</button>
         <button id="btn-pass-lobby" class="cta-start-btn py-2.5 text-sm">LOBBY</button>

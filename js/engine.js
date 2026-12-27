@@ -588,6 +588,12 @@
     getCandidateUrls(relPath) {
       const cleanRel = relPath.replace(/^\/+/, '');
       const candidates = [];
+      if (this.localConfigLoaded) {
+        try {
+          const localUrl = new URL(`../${cleanRel}`, window.location.href).href;
+          candidates.push(localUrl);
+        } catch (_) {}
+      }
       if (this.activeBaseUrl) candidates.push(this.buildRemoteUrl(cleanRel, !this.resolvedCommit));
       const rawUrl = `${CONFIG.RAW_FALLBACK_BASE_URL}/${cleanRel}?t=${Date.now()}`;
       if (!candidates.includes(rawUrl)) candidates.push(rawUrl);
@@ -702,13 +708,37 @@
       if (cdnEl) cdnEl.textContent = "CDN: SYNCING";
       if (assetEl) assetEl.textContent = "Syncing...";
 
+      this.localConfigLoaded = false;
       try {
-        await this.resolveLatestBaseUrl();
-        const res = await this.fetchFreshWithFallback(CONFIG.CONFIG_FILENAME);
-        const data = await res.json();
+        let data = null;
+        let localLoaded = false;
+        const isLocalHost = window.location.protocol === 'file:' ||
+          ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+        if (isLocalHost) {
+          const localCandidates = ['./game-config.json', '../game-config.json'];
+          for (const rel of localCandidates) {
+            try {
+              const lr = await fetch(`${rel}?t=${Date.now()}`, { cache: 'no-store' });
+              if (lr.ok) {
+                const lj = await lr.json();
+                if (lj && Array.isArray(lj.chapters)) {
+                  data = lj;
+                  localLoaded = true;
+                  break;
+                }
+              }
+            } catch (_) {}
+          }
+        }
+        if (!data) {
+          await this.resolveLatestBaseUrl();
+          const res = await this.fetchFreshWithFallback(CONFIG.CONFIG_FILENAME);
+          data = await res.json();
+        }
         if (!data || !Array.isArray(data.chapters)) {
           throw new Error("Invalid game-config.json format (missing chapters array)");
         }
+        this.localConfigLoaded = localLoaded;
 
         const chapters = data.chapters
           .filter((c) => c && typeof c.id === 'number' && c.id >= 1 && c.id <= CONFIG.TOTAL_PARTS)
@@ -727,13 +757,16 @@
           },
           models: data.models || {},
           animations: data.animations || {},
+          ignoreMapColliders: Array.isArray(data.ignoreMapColliders) ? data.ignoreMapColliders : [],
+          hiddenMapNodes: Array.isArray(data.hiddenMapNodes) ? data.hiddenMapNodes : [],
+          groundZones: Array.isArray(data.groundZones) ? data.groundZones : [],
           interactables: Array.isArray(data.interactables) ? data.interactables : [],
           chapters
         };
 
         this.status = "LIVE";
-        const shortSha = this.resolvedCommit ? ` @${this.resolvedCommit.slice(0, 7)}` : " RAW";
-        if (cdnEl) cdnEl.textContent = `CDN: LIVE${shortSha}`;
+        const shortSha = localLoaded ? " LOCAL" : (this.resolvedCommit ? ` @${this.resolvedCommit.slice(0, 7)}` : " RAW");
+        if (cdnEl) cdnEl.textContent = localLoaded ? `CDN: LOCAL (v${this.config.version})` : `CDN: LIVE${shortSha}`;
         if (assetEl) assetEl.textContent = `Live (v${this.config.version}${shortSha})`;
       } catch (err) {
         console.warn("game-config.json sync failed:", err);
@@ -1164,6 +1197,12 @@
         const isFloor = upper.startsWith("COL_FLOOR") || upper.startsWith("COLLIDER_FLOOR") || b.max.y <= 0.25;
         if (isFloor) return;
 
+        // Overhead geometry (roof slabs, door heads/lintels) sits well above the
+        // player's head and must not block the 2D ground collision grid — otherwise
+        // house interiors (e.g. Dr. Meera's clinic) become unreachable.
+        const isOverhead = b.min.y >= 2.2;
+        if (isOverhead) return;
+
         colliders.push({
           id: node.name || `col_${colliders.length}`,
           minX: b.min.x,
@@ -1208,7 +1247,15 @@
       onAnimate(entry) {
         const axis = entry.axis || 'y';
         const angleRad = ((entry.openAngle !== undefined ? entry.openAngle : 95) * Math.PI) / 180;
-        entry.node.rotation[axis] = entry.baseRot[axis] + angleRad * entry.progress;
+        const openSign = entry.openSign !== undefined ? entry.openSign : 1;
+        entry.node.rotation[axis] = entry.baseRot[axis] + openSign * angleRad * entry.progress;
+        if (Array.isArray(entry.extraNodes)) {
+          entry.extraNodes.forEach((ex) => {
+            const exAxis = ex.axis || axis;
+            const exSign = ex.openSign !== undefined ? ex.openSign : 1;
+            ex.node.rotation[exAxis] = ex.baseRot[exAxis] + exSign * angleRad * entry.progress;
+          });
+        }
         if (entry.colliderRef) entry.colliderRef.disabled = entry.progress > 0.6;
       }
     },
@@ -1339,6 +1386,20 @@
 
         if (!detectedType) {
           const upper = node.name.toUpperCase();
+          // Skip mesh children of an already bound interactable assembly
+          // (e.g. `Door_Main_Front_Mesh004` inside `Door_Main_Front`).
+          let ancestor = node.parent;
+          let nestedInBound = false;
+          while (ancestor) {
+            const ancestorName = ancestor.name || '';
+            if (ancestorName) {
+              const aUpper = ancestorName.toUpperCase();
+              if (jsonByMesh.has(ancestorName)) { nestedInBound = true; break; }
+              if (prefixEntries.some(([p]) => aUpper.startsWith(p)) && upper.startsWith(aUpper + '_')) { nestedInBound = true; break; }
+            }
+            ancestor = ancestor.parent;
+          }
+          if (nestedInBound) return;
           for (let i = 0; i < prefixEntries.length; i++) {
             const [prefix, type] = prefixEntries[i];
             if (type !== "collider" && upper.startsWith(prefix)) {
@@ -1396,18 +1457,375 @@
       });
     }
 
+    /* --- Virtual config-spawned props (story scenes without map meshes) --- */
+    _labelSprite(text, opts = {}) {
+      if (!text || typeof document === 'undefined') return null;
+      const lines = String(text).split('\n');
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const fontSize = 44;
+      const padX = 30, padY = 18, lineH = 56;
+      const font = `700 ${fontSize}px Rajdhani, "Segoe UI", Arial, sans-serif`;
+      ctx.font = font;
+      let maxW = 0;
+      lines.forEach((l) => { maxW = Math.max(maxW, ctx.measureText(l).width); });
+      canvas.width = Math.max(64, Math.ceil(maxW + padX * 2));
+      canvas.height = Math.ceil(lines.length * lineH + padY * 2);
+
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const r = 16;
+      const w = canvas.width, h = canvas.height;
+      ctx.beginPath();
+      ctx.moveTo(r, 2);
+      ctx.lineTo(w - r, 2);
+      ctx.quadraticCurveTo(w - 2, 2, w - 2, r);
+      ctx.lineTo(w - 2, h - r);
+      ctx.quadraticCurveTo(w - 2, h - 2, w - r, h - 2);
+      ctx.lineTo(r, h - 2);
+      ctx.quadraticCurveTo(2, h - 2, 2, h - r);
+      ctx.lineTo(2, r);
+      ctx.quadraticCurveTo(2, 2, r, 2);
+      ctx.closePath();
+      ctx.fillStyle = opts.bg || 'rgba(8, 12, 20, 0.84)';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = opts.border || '#e6a82e';
+      ctx.stroke();
+
+      ctx.fillStyle = opts.color || '#ffe0a3';
+      lines.forEach((l, i) => {
+        ctx.fillText(l, w / 2, padY + i * lineH + lineH / 2 + 2);
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthTest: opts.depthTest !== undefined ? opts.depthTest : false,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(mat);
+      const scale = (Number(opts.scale) || 1) * 0.0112;
+      sprite.scale.set(canvas.width * scale, canvas.height * scale, 1);
+      sprite.renderOrder = 30;
+      sprite.userData.noRaycast = true;
+      return sprite;
+    }
+
+    _buildPart(part, defaultColor) {
+      if (!part) return null;
+      const shape = part.shape || 'box';
+      const color = part.color || defaultColor || '#8a8f98';
+      const pos = Array.isArray(part.pos) ? part.pos : [part.x || 0, part.y || 0, part.z || 0];
+
+      if (shape === 'label') {
+        const sprite = this._labelSprite(part.text || part.label || '', {
+          color: part.textColor || part.labelColor || '#ffe0a3',
+          border: part.border || '#e6a82e',
+          scale: part.scale || 1,
+          depthTest: part.depthTest,
+          bg: part.bg
+        });
+        if (!sprite) return null;
+        sprite.position.set(pos[0], pos[1], pos[2]);
+        return sprite;
+      }
+
+      if (shape === 'ring') {
+        const inner = part.inner !== undefined ? part.inner : (part.radius || 1) * 0.8;
+        const outer = part.outer !== undefined ? part.outer : (part.radius || 1);
+        const geo = new THREE.RingGeometry(inner, outer, 36);
+        const mat = new THREE.MeshBasicMaterial({
+          color,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: part.opacity !== undefined ? part.opacity : 0.82,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -Math.PI / 2;
+        if (part.scaleXY) mesh.scale.set(part.scaleXY[0], part.scaleXY[1], 1);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+        mesh.userData.noRaycast = true;
+        mesh.renderOrder = 2;
+        return mesh;
+      }
+
+      const matOpts = {
+        color,
+        roughness: part.roughness !== undefined ? part.roughness : 0.82,
+        metalness: part.metalness !== undefined ? part.metalness : 0.08
+      };
+      if (part.emissive) {
+        matOpts.emissive = part.emissive;
+        matOpts.emissiveIntensity = part.emissiveIntensity !== undefined ? part.emissiveIntensity : 0.75;
+      }
+      if (part.opacity !== undefined && part.opacity < 1) {
+        matOpts.transparent = true;
+        matOpts.opacity = part.opacity;
+      }
+      const mat = new THREE.MeshStandardMaterial(matOpts);
+      const rot = Array.isArray(part.rot) ? part.rot.map((d) => (Number(d) * Math.PI) / 180) : [0, 0, 0];
+      let mesh;
+
+      if (shape === 'cyl' || shape === 'cone') {
+        const radius = part.radius || 0.5;
+        const rt = part.radiusTop !== undefined ? part.radiusTop : (shape === 'cone' ? 0.02 : radius);
+        const rb = part.radiusBottom !== undefined ? part.radiusBottom : radius;
+        const h = part.height || 1;
+        const geo = new THREE.CylinderGeometry(rt, part.radiusBottom !== undefined ? part.radiusBottom : rb, h, part.seg || 14);
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+      } else if (shape === 'sphere' || shape === 'orb') {
+        const geo = new THREE.SphereGeometry(part.radius || 0.3, part.seg || 14, part.seg2 || 10);
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+      } else if (shape === 'octa') {
+        const geo = new THREE.OctahedronGeometry(part.radius || 0.24, 0);
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+      } else {
+        const size = part.size || [1, 1, 1];
+        const geo = new THREE.BoxGeometry(size[0], size[1], size[2]);
+        mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+      }
+      mesh.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+      if (part.noRaycast) mesh.userData.noRaycast = true;
+      return mesh;
+    }
+
+    _buildSpawnVisual(cfg, parent) {
+      const sp = cfg.spawn || {};
+      const type = cfg.type || 'prop';
+      const isEntry = type !== 'prop';
+      const node = new THREE.Group();
+      node.name = `VPROP_${cfg.id || type}`;
+      node.position.set(Number(sp.x) || 0, Number(sp.y) || 0, Number(sp.z) || 0);
+      node.rotation.y = ((Number(sp.rotY) || 0) * Math.PI) / 180;
+      parent.add(node);
+
+      const partList = Array.isArray(sp.parts) ? sp.parts : (sp.shape ? [sp] : []);
+      partList.forEach((p) => {
+        const child = this._buildPart(p, sp.color);
+        if (child) node.add(child);
+      });
+
+      // Optional invisible aim-assist box: raycastable but never rendered.
+      if (sp.hitbox) {
+        const hb = Array.isArray(sp.hitbox) ? { size: sp.hitbox } : sp.hitbox;
+        const hsize = Array.isArray(hb.size) ? hb.size : [hb.size, hb.size, hb.size];
+        const hpos = Array.isArray(hb.pos) ? hb.pos : [0, 0, 0];
+        const hmesh = new THREE.Mesh(
+          new THREE.BoxGeometry(Number(hsize[0]) || 1, Number(hsize[1]) || 1, Number(hsize[2]) || 1),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hmesh.position.set(Number(hpos[0]) || 0, Number(hpos[1]) || 0, Number(hpos[2]) || 0);
+        hmesh.userData.hitbox = true;
+        hmesh.userData.hitWhenClosed = Boolean(hb.whenClosed);
+        node.add(hmesh);
+      }
+
+      const hasLabelPart = partList.some((p) => p && p.shape === 'label');
+      const labelText = sp.label === false
+        ? null
+        : (typeof sp.label === 'string' ? sp.label : (isEntry ? cfg.label : null));
+      if (labelText && !hasLabelPart) {
+        const sprite = this._labelSprite(labelText, {
+          color: sp.labelColor || '#ffe0a3',
+          border: sp.labelBorder || '#e6a82e',
+          scale: sp.labelScale || (type === 'inspect' || type === 'pickup' ? 0.78 : 0.95)
+        });
+        if (sprite) {
+          sprite.position.set(0, sp.labelY !== undefined ? sp.labelY : 2.2, 0);
+          node.add(sprite);
+        }
+      }
+      return node;
+    }
+
+    bindVirtualProps(parent, jsonList = [], colliders = []) {
+      if (!parent) return;
+      const virtualList = (jsonList || []).filter((cfg) => cfg && cfg.spawn && typeof cfg.spawn === 'object');
+
+      virtualList.forEach((cfg) => {
+        const sp = cfg.spawn;
+        const type = cfg.type || 'prop';
+        const x = Number(sp.x) || 0, y = Number(sp.y) || 0, z = Number(sp.z) || 0;
+
+        // Collider (shared by doors and solid props)
+        let collider = null;
+        if (sp.collider) {
+          const cs = Array.isArray(sp.collider) ? { offset: [0, 0], size: sp.collider } : sp.collider;
+          const ox = (cs.offset && Number(cs.offset[0])) || 0;
+          const oz = (cs.offset && Number(cs.offset[1])) || 0;
+          const cw = (cs.size && Number(cs.size[0])) || 1;
+          const cd = (cs.size && Number(cs.size[1])) || 1;
+          const cx = x + ox, cz = z + oz;
+          collider = {
+            id: `COL_VIRT_${cfg.id || 'prop'}`,
+            minX: cx - cw / 2,
+            maxX: cx + cw / 2,
+            minZ: cz - cd / 2,
+            maxZ: cz + cd / 2,
+            disabled: false
+          };
+          colliders.push(collider);
+        }
+
+        // Non-interactive decorative / solid prop
+        if (!INTERACTION_BEHAVIORS[type]) {
+          this._buildSpawnVisual(cfg, parent);
+          return;
+        }
+
+        let node;
+        let extraNodes = [];
+        let extraRaycast = [];
+        let openSign = 1;
+        let axis = cfg.axis;
+
+        if (type === 'door' && Array.isArray(sp.panels) && sp.panels.length) {
+          const makePanel = (p) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(Number(p.hinge[0]), p.hinge[1] !== undefined ? Number(p.hinge[1]) : y, Number(p.hinge[2]));
+            pivot.rotation.y = ((Number(p.rotY) || 0) * Math.PI) / 180;
+            parent.add(pivot);
+            const w = Number(p.width) || 1.5, h = Number(p.height) || 2.4, th = Number(p.thickness) || 0.16;
+            const panelMesh = this._buildPart({
+              shape: 'box', pos: [w / 2, h / 2, 0], size: [w, h, th],
+              color: p.color || sp.color || '#5a3418', roughness: 0.78, metalness: 0.15
+            });
+            if (panelMesh) pivot.add(panelMesh);
+            [0.22, 0.78].forEach((fy) => {
+              const band = this._buildPart({
+                shape: 'box', pos: [w / 2, h * fy, 0], size: [Math.max(0.2, w * 0.94), 0.12, th + 0.07],
+                color: p.accent || '#2c2620', metalness: 0.45, roughness: 0.5
+              });
+              if (band) pivot.add(band);
+            });
+            const knob = this._buildPart({
+              shape: 'box', pos: [w - 0.32, h * 0.5, 0], size: [0.28, 0.42, th + 0.14],
+              color: '#e6a82e', emissive: '#8a5a10', emissiveIntensity: 0.45, metalness: 0.7, roughness: 0.3
+            });
+            if (knob) pivot.add(knob);
+            return pivot;
+          };
+          const first = sp.panels[0];
+          node = makePanel(first);
+          openSign = first.openSign !== undefined ? Number(first.openSign) : 1;
+          axis = first.axis || axis || 'y';
+          sp.panels.slice(1).forEach((p) => {
+            const pv = makePanel(p);
+            extraNodes.push({
+              node: pv,
+              baseRot: pv.rotation.clone(),
+              openSign: p.openSign !== undefined ? Number(p.openSign) : 1,
+              axis: p.axis || 'y'
+            });
+          });
+          // Optional invisible aim-assist box covering panel doors (e.g. the seam of double gates).
+          if (sp.hitbox) {
+            const hb = Array.isArray(sp.hitbox) ? { size: sp.hitbox } : sp.hitbox;
+            const hsize = Array.isArray(hb.size) ? hb.size : [hb.size, hb.size, hb.size];
+            const hpos = Array.isArray(hb.pos) ? hb.pos : [0, 0, 0];
+            const hmesh = new THREE.Mesh(
+              new THREE.BoxGeometry(Number(hsize[0]) || 1, Number(hsize[1]) || 1, Number(hsize[2]) || 1),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hmesh.position.set(x + (Number(hpos[0]) || 0), y + (Number(hpos[1]) || 0), z + (Number(hpos[2]) || 0));
+            hmesh.userData.hitbox = true;
+            hmesh.userData.hitWhenClosed = Boolean(hb.whenClosed);
+            parent.add(hmesh);
+            extraRaycast.push(hmesh);
+          }
+        } else {
+          node = this._buildSpawnVisual(cfg, parent);
+        }
+
+        const entry = {
+          id: cfg.id,
+          meshName: cfg.meshName || null,
+          type,
+          label: cfg.label || cfg.id,
+          node,
+          basePos: node.position.clone(),
+          baseRot: node.rotation.clone(),
+          extraNodes,
+          extraRaycast,
+          openSign,
+          progress: 0,
+          targetProgress: 0,
+          isOpen: false,
+          collected: false,
+          speed: Number(cfg.speed) || 6.5,
+          axis,
+          openAngle: cfg.openAngle,
+          slideDistance: cfg.slideDistance,
+          toggleAngle: cfg.toggleAngle,
+          locked: Boolean(cfg.locked),
+          requiredKeyId: cfg.requiredKeyId || null,
+          consumeKey: Boolean(cfg.consumeKey),
+          lockedMessage: cfg.lockedMessage || null,
+          linkedTargetId: cfg.linkedTargetId || null,
+          itemType: cfg.itemType || 'item',
+          itemData: cfg.itemData || null,
+          description: cfg.description || '',
+          content: cfg.content || '',
+          maxDistance: Number(cfg.maxDistance) || 3.4,
+          colliderRef: type === 'door' ? collider : null,
+          distanceAnchor: Array.isArray(sp.center)
+            ? new THREE.Vector3(Number(sp.center[0]) || x, y, Number(sp.center[1]) || z)
+            : new THREE.Vector3(x, y, z),
+          revealOn: cfg.revealOn || sp.revealOn || null,
+          virtual: true
+        };
+
+        if (sp.hidden) node.visible = false;
+        this.registerEntry(entry);
+      });
+    }
+
     registerEntry(entry) {
       this.entries.set(entry.id, entry);
-      entry.node.traverse((child) => {
-        if (child.isMesh) {
-          child.userData.interactableId = entry.id;
-          this.raycastMeshes.push(child);
-        }
-      });
+      const registerTree = (rootObj) => {
+        if (!rootObj) return;
+        rootObj.traverse((child) => {
+          if (child.isMesh && !child.userData.noRaycast) {
+            child.userData.interactableId = entry.id;
+            this.raycastMeshes.push(child);
+          }
+        });
+      };
+      registerTree(entry.node);
+      if (Array.isArray(entry.extraNodes)) entry.extraNodes.forEach((ex) => registerTree(ex.node));
+      if (Array.isArray(entry.extraRaycast)) {
+        entry.extraRaycast.forEach((m) => {
+          if (m && m.isMesh && !m.userData.noRaycast) {
+            m.userData.interactableId = entry.id;
+            this.raycastMeshes.push(m);
+          }
+        });
+      }
     }
 
     get(id) {
       return this.entries.get(id) || null;
+    }
+
+    setOpenImmediately(id) {
+      const entry = this.entries.get(id);
+      if (!entry) return;
+      entry.locked = false;
+      entry.isOpen = true;
+      entry.targetProgress = 1;
+      entry.progress = 1;
+      const behavior = INTERACTION_BEHAVIORS[entry.type];
+      if (behavior && behavior.onAnimate) behavior.onAnimate(entry);
     }
 
     getPrompt(entry) {
@@ -1423,11 +1841,17 @@
       const hits = this.raycaster.intersectObjects(this.raycastMeshes, false);
 
       for (let i = 0; i < hits.length; i++) {
-        const id = hits[i].object.userData.interactableId;
+        const hitObj = hits[i].object;
+        const id = hitObj.userData.interactableId;
         const entry = this.entries.get(id);
         if (!entry || entry.collected || !entry.node.visible) continue;
+        if (hitObj.userData.hitWhenClosed && (entry.isOpen || entry.progress > 0.6)) continue;
 
-        entry.node.getWorldPosition(this.tempPos);
+        if (entry.distanceAnchor) {
+          this.tempPos.copy(entry.distanceAnchor);
+        } else {
+          entry.node.getWorldPosition(this.tempPos);
+        }
         const dist = WasmBridge.dist2d(playerPos.x, playerPos.z, this.tempPos.x, this.tempPos.z);
         if (dist <= entry.maxDistance) return entry;
       }
@@ -1441,6 +1865,13 @@
       if (!behavior || !behavior.onInteract) return { ok: false };
 
       const result = behavior.onInteract(entry, context);
+
+      // Reveal pickups/clues hidden inside drawers or cabinets once that container is opened.
+      if (result && result.ok) {
+        this.entries.forEach((other) => {
+          if (other && other.revealOn === entry.id && other.node) other.node.visible = true;
+        });
+      }
 
       if (result && result.ok && result.linkedId) {
         const linked = this.entries.get(result.linkedId);
