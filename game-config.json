@@ -4,7 +4,7 @@
 "wasmModule": null,
 "baseModels": {
 "version": "2.0.0",
-"sizeMB": 20,
+"sizeMB": 25.6,
 "files": [
 "base/v1.0.0/character.glb",
 "base/v1.0.0/map.glb"
