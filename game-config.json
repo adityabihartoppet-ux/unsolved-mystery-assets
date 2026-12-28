@@ -10,6 +10,17 @@
 "base/v1.0.0/map.glb"
 ]
 },
+  "ambient": {
+  "npcs": [
+    "ambient/npc1.glb",
+    "ambient/npc2.glb",
+    "ambient/npc3.glb"
+  ],
+  "cars": [
+    "ambient/car1.glb",
+    "ambient/car2.glb"
+  ]
+},
   {
   "id": "clue_rc_gear",
   "file": "props/rc_gear.glb",
