@@ -1,0 +1,52 @@
+{
+"version": "3.0.0",
+"props": [
+{
+"id": "key_ajay_villa",
+"procedural": "warrant",
+"type": "pickup",
+"label": "House 2 Search Warrant",
+"templateId": "warrant",
+"date": "CASE #041",
+"pos": { "x": -36.20, "y": 1.13, "z": 48.30 },
+"rotY": 0.25,
+"scale": 1.0,
+"maxDistance": 3.6,
+"itemType": "letter",
+"description": "Official CID Search Warrant authorizing entry into House 02 (Plot 2 Villa).",
+"content": "Assigned Officer: Detective {{PLAYER_NAME}}\nTarget Premises: House 02 (2-Floor Villa, South-East Plot 2)\n\nAuthorization granted to unlock and inspect the residence for evidence related to the City Ground investigation.\n\nHold this warrant in your Main Hand [E] to unlock the Villa front door [F]."
+},
+{
+"id": "clue_ground_newspaper",
+"procedural": "newspaper",
+"chapter": 1,
+"type": "inspect",
+"label": "Old Newspaper Clipping",
+"templateId": "newspaper",
+"subtitle": "ARCHIVED REPORT",
+"date": "6 MONTHS AGO",
+"pos": { "x": 41.2, "y": 0.03, "z": -42.4 },
+"rotY": 0.5,
+"scale": 1.0,
+"maxDistance": 3.6,
+"description": "A weathered newspaper page lying near the field edge.",
+"content": "LOCAL STUDENT FOUND UNRESPONSIVE AT CITY GROUND\n\nPolice remain baffled after Class 10 student Amit was discovered near the North-East 50x50 Ground late Tuesday evening. Classmates report no obvious rivalry, leaving investigators searching for a hidden motive."
+},
+{
+"id": "clue_rc_gear",
+"file": "props/rc_gear.glb",
+"procedural": "gear",
+"chapter": 1,
+"type": "pickup",
+"label": "Broken RC Gear",
+"pos": { "x": 42.5, "y": 0.05, "z": -41.0 },
+"rotY": 0.4,
+"scale": 1.0,
+"autoGround": true,
+"maxDistance": 3.5,
+"itemType": "clue",
+"description": "A small plastic gear found near the field.",
+"content": "Broken internal gear from a dismantled remote-control car found at the 50x50 Ground."
+}
+]
+}
