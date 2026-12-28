@@ -1,10 +1,10 @@
 {
-"version": "2.0.2",
+"version": "2.0.3",
 "latestReleased": 1,
 "wasmModule": null,
 "baseModels": {
-"version": "2.0.0",
-"sizeMB": 25.6,
+"version": "2.0.1",
+"sizeMB": 28.0,
 "files": [
 "base/v1.0.0/character.glb",
 "base/v1.0.0/map.glb"
