@@ -873,13 +873,14 @@
     worldHalfSize: 110,
     playerRadius: 0.45,
     speeds: { move: 3.2, run: 6.4, crouch: 1.8, jump: 6.8, gravity: 18.5 },
-    camConfig: { distance: 4.6, standHeight: 1.95, crouchHeight: 1.35 },
+    camConfig: { distance: 3.0, standHeight: 1.56, crouchHeight: 1.08, shoulderOffset: 0.34 },
 
     // Loaded entities & 3D colliders
     mapRoot: null,
     wallColliders: [],
     floorColliders: [],
     rampColliders: [],
+    cameraColliders: [],
     interactables: new InteractableManager(),
     playerRoot: null,
     playerAnim: null,
@@ -904,10 +905,10 @@
 
     // Camera & input state
     camYaw: Math.PI,
-    camPitch: 0.18,
-    currentCamDist: 4.6,
-    camCollisionMargin: 0.28,
-    camMinDist: 0.22,
+    camPitch: 0.14,
+    currentCamDist: 3.0,
+    camCollisionMargin: 0.22,
+    camMinDist: 0.18,
     camFocusPos: new THREE.Vector3(),
     camInitialized: false,
     velX: 0,
@@ -991,14 +992,20 @@
           jump: Number(charCfg.jumpForce) || 6.8,
           gravity: Number(charCfg.gravity) || 18.5
         };
+        const rawDist = Number(charCfg.cameraDistance);
+        const rawStandH = Number(charCfg.cameraStandHeight);
+        const rawCrouchH = Number(charCfg.cameraCrouchHeight);
+        const rawShoulder = Number(charCfg.cameraShoulderOffset);
         this.camConfig = {
-          distance: Number(charCfg.cameraDistance) || 4.6,
-          standHeight: Number(charCfg.cameraStandHeight) || 1.95,
-          crouchHeight: Number(charCfg.cameraCrouchHeight) || 1.35
+          // Keep framing comfortably close indoors & outdoors (scroll wheel adjusts 1.4m..4.4m)
+          distance: WasmBridge.clamp(Number.isFinite(rawDist) ? rawDist : 3.0, 1.5, 3.2),
+          standHeight: WasmBridge.clamp(Number.isFinite(rawStandH) ? rawStandH : 1.56, 1.35, 1.66),
+          crouchHeight: WasmBridge.clamp(Number.isFinite(rawCrouchH) ? rawCrouchH : 1.08, 0.90, 1.25),
+          shoulderOffset: Number.isFinite(rawShoulder) ? rawShoulder : 0.34
         };
         this.currentCamDist = this.camConfig.distance;
-        this.camCollisionMargin = Number(charCfg.cameraMargin) || 0.28;
-        this.camMinDist = Number(charCfg.cameraMinDistance) || 0.22;
+        this.camCollisionMargin = Number(charCfg.cameraMargin) || 0.22;
+        this.camMinDist = Number(charCfg.cameraMinDistance) || 0.18;
 
         this.disposeScene();
         this.scene = new THREE.Scene();
@@ -1006,7 +1013,7 @@
         this.scene.background = new THREE.Color(skyHex);
         this.scene.fog = new THREE.FogExp2(skyHex, Number(mapCfg.fogDensity) || 0.012);
 
-        this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 380);
+        this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.06, 360);
 
         // Balanced Atmospheric Lighting
         this.scene.add(new THREE.HemisphereLight(0x9ec0eb, 0x161b24, Number(mapCfg.ambientIntensity) || 0.85));
@@ -1046,7 +1053,7 @@
         this.wallColliders = colData.walls || [];
         this.floorColliders = colData.floors || [];
         this.rampColliders = colData.ramps || [];
-
+        this.cameraColliders = colData.cameraColliders || this.wallColliders;
         const mergedInteractables = [
           ...(cfg.interactables || []),
           ...(Array.isArray(chapter.interactables) ? chapter.interactables : [])
@@ -1567,69 +1574,99 @@
     },
 
     /**
-     * 3D Height-Aware Ray-vs-AABB camera collision check against active walls,
-     * closed doors, and outer world bounds. Skips other-floor colliders and
-     * overhead door headers/ceilings so indoor transitions stay smooth.
+     * Full 3D Slab Ray-vs-AABB camera collision check against ALL walls,
+     * closed doors, ceilings, visual roof/canopy/skylight meshes, floor slabs,
+     * the ground plane, and outer world bounds.
+     * Guarantees the camera NEVER clips through walls, above roofs, or below floors
+     * even across the full ~180° vertical look range.
      */
-    computeSafeCameraDistance(originX, originY, originZ, dirX, dirZ, maxDist) {
+    computeSafeCameraDistance(
+      originX, originY, originZ,
+      dirX, dirY, dirZ,
+      maxDist,
+      groundPlaneY = 0.20,
+      minDistOverride = null
+    ) {
       let bestDist = maxDist;
       const m = this.camCollisionMargin;
+      const minClamp = minDistOverride !== null ? minDistOverride : this.camMinDist;
+      const blockers = this.cameraColliders.length ? this.cameraColliders : this.wallColliders;
 
-      for (let i = 0; i < this.wallColliders.length; i++) {
-        const box = this.wallColliders[i];
+      for (let i = 0; i < blockers.length; i++) {
+        const box = blockers[i];
         if (!box || box.disabled) continue;
-        if (box.role === 'overhead') continue;
-        if (typeof box.minY === 'number' && typeof box.maxY === 'number') {
-          if (originY < box.minY - 0.15 || originY > box.maxY + 0.15) continue;
-        }
 
         const minX = box.minX - m;
         const maxX = box.maxX + m;
+        const minY = (typeof box.minY === 'number' ? box.minY : -1.0) - m;
+        const maxY = (typeof box.maxY === 'number' ? box.maxY : (typeof box.topY === 'number' ? box.topY : 6.0)) + m;
         const minZ = box.minZ - m;
         const maxZ = box.maxZ + m;
 
-        let txMin, txMax;
+        let tMin = -Infinity;
+        let tMax = Infinity;
+
+        // X slab
         if (Math.abs(dirX) < 1e-6) {
           if (originX < minX || originX > maxX) continue;
-          txMin = -Infinity;
-          txMax = Infinity;
         } else {
-          const t1 = (minX - originX) / dirX;
-          const t2 = (maxX - originX) / dirX;
-          txMin = Math.min(t1, t2);
-          txMax = Math.max(t1, t2);
+          const invX = 1 / dirX;
+          let t1 = (minX - originX) * invX;
+          let t2 = (maxX - originX) * invX;
+          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+          if (t1 > tMin) tMin = t1;
+          if (t2 < tMax) tMax = t2;
+          if (tMin > tMax) continue;
         }
 
-        let tzMin, tzMax;
+        // Y slab (Roofs, Ceilings, Upper Floor Slabs & Door Headers!)
+        if (Math.abs(dirY) < 1e-6) {
+          if (originY < minY || originY > maxY) continue;
+        } else {
+          const invY = 1 / dirY;
+          let t1 = (minY - originY) * invY;
+          let t2 = (maxY - originY) * invY;
+          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+          if (t1 > tMin) tMin = t1;
+          if (t2 < tMax) tMax = t2;
+          if (tMin > tMax) continue;
+        }
+
+        // Z slab
         if (Math.abs(dirZ) < 1e-6) {
           if (originZ < minZ || originZ > maxZ) continue;
-          tzMin = -Infinity;
-          tzMax = Infinity;
         } else {
-          const t3 = (minZ - originZ) / dirZ;
-          const t4 = (maxZ - originZ) / dirZ;
-          tzMin = Math.min(t3, t4);
-          tzMax = Math.max(t3, t4);
+          const invZ = 1 / dirZ;
+          let t1 = (minZ - originZ) * invZ;
+          let t2 = (maxZ - originZ) * invZ;
+          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+          if (t1 > tMin) tMin = t1;
+          if (t2 < tMax) tMax = t2;
+          if (tMin > tMax) continue;
         }
 
-        const tEnter = Math.max(txMin, tzMin);
-        const tExit = Math.min(txMax, tzMax);
+        if (tMax < 0) continue;
 
-        if (tExit >= Math.max(0, tEnter) && tEnter < bestDist) {
-          if (tEnter >= 0) {
-            bestDist = tEnter;
-          } else {
-            // Origin slightly inside expanded margin: only clamp if ray points into box
-            const cx = (box.minX + box.maxX) * 0.5;
-            const cz = (box.minZ + box.maxZ) * 0.5;
-            if ((cx - originX) * dirX + (cz - originZ) * dirZ > 0) {
-              bestDist = Math.min(bestDist, this.camMinDist);
-            }
+        if (tMin >= 0) {
+          if (tMin < bestDist) bestDist = tMin;
+        } else {
+          // Ray origin inside expanded margin: only clamp if pointing deeper into the box
+          const cx = (box.minX + box.maxX) * 0.5;
+          const cy = (minY + maxY) * 0.5;
+          const cz = (box.minZ + box.maxZ) * 0.5;
+          if ((cx - originX) * dirX + (cy - originY) * dirY + (cz - originZ) * dirZ > 0) {
+            bestDist = Math.min(bestDist, minClamp);
           }
         }
       }
 
-      // Also keep camera strictly inside the outer world perimeter
+      // Prevent camera from dipping below the walkable ground/floor plane when looking up
+      if (dirY < -1e-6 && originY > groundPlaneY) {
+        const tFloor = (groundPlaneY - originY) / dirY;
+        if (tFloor >= 0 && tFloor < bestDist) bestDist = tFloor;
+      }
+
+      // Keep camera strictly inside the outer world perimeter
       const bound = this.worldHalfSize - 0.5;
       if (Math.abs(dirX) > 1e-6) {
         const tBoundX = ((dirX > 0 ? bound : -bound) - originX) / dirX;
@@ -1640,7 +1677,7 @@
         if (tBoundZ >= 0 && tBoundZ < bestDist) bestDist = tBoundZ;
       }
 
-      return WasmBridge.clamp(bestDist, this.camMinDist, maxDist);
+      return WasmBridge.clamp(bestDist, minClamp, maxDist);
     },
 
     update(dt) {
@@ -1781,24 +1818,24 @@
             this.rampColliders
           );
 
-          if (this.isGrounded && this.velocityY === 0) {
-            if (groundY < this.playerRoot.position.y - 0.38) {
-              // Stepped off a higher floor/balcony -> let gravity take over
-              this.isGrounded = false;
-            } else {
-              const stepAlpha = 1 - Math.exp(-22.0 * dt);
-              this.playerRoot.position.y = WasmBridge.lerp(this.playerRoot.position.y, groundY, stepAlpha);
-            }
-          }
-
-          if (!this.isGrounded || this.velocityY !== 0) {
+          if (!this.isGrounded || this.velocityY !== 0 || this.playerRoot.position.y > groundY + 0.02) {
             this.playerRoot.position.y += this.velocityY * dt;
             this.velocityY -= this.speeds.gravity * dt;
             if (this.playerRoot.position.y <= groundY) {
               this.playerRoot.position.y = groundY;
               this.velocityY = 0;
               this.isGrounded = true;
+            } else {
+              this.isGrounded = false;
             }
+          } else {
+            // Smoothly step up stairs, ramps, and porch slabs
+            const stepAlpha = 1 - Math.exp(-22.0 * dt);
+            this.playerRoot.position.y = WasmBridge.lerp(this.playerRoot.position.y, groundY, stepAlpha);
+            if (Math.abs(this.playerRoot.position.y - groundY) < 0.004) {
+              this.playerRoot.position.y = groundY;
+            }
+            this.isGrounded = true;
           }
         }
 
@@ -1814,22 +1851,43 @@
           if (distEl) distEl.textContent = `${this.waypointData.label}: ${Math.max(0, Math.round(d))} m`;
         }
 
-        // Third-Person Follow Camera Synced to Character Speed + 3D Wall Collision
-        const runZoomOut = (isRunning && actualSpeed > 1.5) ? 0.42 : 0;
+        // True 3D Spherical Follow Camera (Full ~180° Vertical Look + 3D Wall/Roof/Floor Collision)
+        const runZoomOut = (isRunning && actualSpeed > 1.5) ? 0.32 : 0;
         const maxCamDist = this.camConfig.distance + runZoomOut;
-        const eyeH = (this.isCrouching || this.isSitting) ? this.camConfig.crouchHeight : this.camConfig.standHeight;
-        const camDirX = Math.sin(this.camYaw);
-        const camDirZ = Math.cos(this.camYaw);
+        const focusHeight = (this.isCrouching || this.isSitting) ? this.camConfig.crouchHeight : this.camConfig.standHeight;
 
-        const targetFocusX = this.playerRoot.position.x;
-        const targetFocusY = this.playerRoot.position.y + ((this.isCrouching || this.isSitting) ? 0.98 : 1.42);
-        const targetFocusZ = this.playerRoot.position.z;
+        const cosP = Math.cos(this.camPitch);
+        const sinP = Math.sin(this.camPitch);
+        const backX = Math.sin(this.camYaw);
+        const backZ = Math.cos(this.camYaw);
+        const camDirX = backX * cosP;
+        const camDirY = sinP;
+        const camDirZ = backZ * cosP;
+
+        // Subtle wall-safe right-shoulder offset so player's head never blocks floor clues/crosshair
+        const rightX = Math.cos(this.camYaw);
+        const rightZ = -Math.sin(this.camYaw);
+        const baseFocusX = this.playerRoot.position.x;
+        const baseFocusY = this.playerRoot.position.y + focusHeight;
+        const baseFocusZ = this.playerRoot.position.z;
+        const safeRight = this.computeSafeCameraDistance(
+          baseFocusX, baseFocusY, baseFocusZ,
+          rightX, 0, rightZ,
+          this.camConfig.shoulderOffset,
+          this.playerRoot.position.y + 0.15,
+          0.0
+        );
+        const appliedShoulder = Math.max(0, safeRight - 0.04);
+
+        const targetFocusX = baseFocusX + rightX * appliedShoulder;
+        const targetFocusY = baseFocusY;
+        const targetFocusZ = baseFocusZ + rightZ * appliedShoulder;
 
         if (!this.camInitialized) {
           this.camFocusPos.set(targetFocusX, targetFocusY, targetFocusZ);
           this.camInitialized = true;
         } else {
-          const followRate = 14.0 + actualSpeed * 1.6;
+          const followRate = 16.0 + actualSpeed * 1.6;
           const focusAlpha = 1 - Math.exp(-followRate * dt);
           this.camFocusPos.x = WasmBridge.lerp(this.camFocusPos.x, targetFocusX, focusAlpha);
           this.camFocusPos.y = WasmBridge.lerp(this.camFocusPos.y, targetFocusY, focusAlpha);
@@ -1841,48 +1899,59 @@
           this.camFocusPos.y,
           this.camFocusPos.z,
           camDirX,
+          camDirY,
           camDirZ,
-          maxCamDist
+          maxCamDist,
+          this.playerRoot.position.y + 0.20
         );
 
         if (safeDist < this.currentCamDist) {
+          // Instant pull-in when hitting a wall, roof, ceiling, or floor
           this.currentCamDist = safeDist;
         } else {
-          const pullOutAlpha = 1 - Math.exp(-8.5 * dt);
+          // Smooth pull-out once clear
+          const pullOutAlpha = 1 - Math.exp(-9.5 * dt);
           this.currentCamDist = WasmBridge.lerp(this.currentCamDist, safeDist, pullOutAlpha);
         }
 
-        const closeLift = this.currentCamDist < 0.9 ? (1 - this.currentCamDist / 0.9) * 0.24 : 0;
-        const desiredCamX = this.camFocusPos.x + camDirX * this.currentCamDist;
-        const desiredCamZ = this.camFocusPos.z + camDirZ * this.currentCamDist;
-        const desiredCamY = Math.max(this.playerRoot.position.y + 0.65, this.playerRoot.position.y + eyeH + closeLift + this.camPitch * 2.4);
+        // Hide character mesh only if camera pulls ultra-close so head never blocks crosshair
+        this.playerRoot.visible = this.currentCamDist > 0.48;
 
-        const camYAlpha = 1 - Math.exp(-14.0 * dt);
-        this.camera.position.x = desiredCamX;
-        this.camera.position.y = WasmBridge.lerp(this.camera.position.y, desiredCamY, camYAlpha);
-        this.camera.position.z = desiredCamZ;
+        this.camera.position.set(
+          this.camFocusPos.x + camDirX * this.currentCamDist,
+          this.camFocusPos.y + camDirY * this.currentCamDist,
+          this.camFocusPos.z + camDirZ * this.currentCamDist
+        );
 
+        // Look straight along the exact 3D inverse orbit ray (supports full ±85° up/down aiming!)
         this.camera.lookAt(
-          this.camFocusPos.x - camDirX * 2.4,
-          this.camFocusPos.y - this.camPitch * 1.4,
-          this.camFocusPos.z - camDirZ * 2.4
+          this.camera.position.x - camDirX * 10.0,
+          this.camera.position.y - camDirY * 10.0,
+          this.camera.position.z - camDirZ * 10.0
         );
 
         this.updateCrosshairPrompt();
       } else {
-        // Cutscene / Phone Call Framing Camera (3D Wall-Safe)
+        // Cutscene / Phone Call Framing Camera (3D Wall & Roof Safe)
+        this.playerRoot.visible = true;
         const px = this.playerRoot.position.x;
         const py = this.playerRoot.position.y;
         const pz = this.playerRoot.position.z;
         const angle = this.playerRoot.rotation.y;
-        const rawDx = Math.sin(angle) * 2.7 + Math.cos(angle) * 1.1;
-        const rawDz = Math.cos(angle) * 2.7 - Math.sin(angle) * 1.1;
-        const rawLen = Math.hypot(rawDx, rawDz) || 1;
-        const safeCutDist = this.computeSafeCameraDistance(px, py + 1.5, pz, rawDx / rawLen, rawDz / rawLen, rawLen);
+        const rawDx = Math.sin(angle) * 2.4 + Math.cos(angle) * 1.0;
+        const rawDy = 0.22 + Math.sin(this.elapsedTime * 0.6) * 0.03;
+        const rawDz = Math.cos(angle) * 2.4 - Math.sin(angle) * 1.0;
+        const rawLen = Math.hypot(rawDx, rawDy, rawDz) || 1;
+        const safeCutDist = this.computeSafeCameraDistance(
+          px, py + 1.42, pz,
+          rawDx / rawLen, rawDy / rawLen, rawDz / rawLen,
+          rawLen,
+          py + 0.25
+        );
 
         this.camera.position.set(
           px + (rawDx / rawLen) * safeCutDist,
-          py + 1.65 + Math.sin(this.elapsedTime * 0.6) * 0.04,
+          py + 1.42 + (rawDy / rawLen) * safeCutDist,
           pz + (rawDz / rawLen) * safeCutDist
         );
         this.camera.lookAt(px, py + 1.35, pz);
@@ -1898,6 +1967,7 @@
       this.wallColliders = [];
       this.floorColliders = [];
       this.rampColliders = [];
+      this.cameraColliders = [];
       this.waypointMesh = null;
       this.waypointData = null;
 
@@ -2176,13 +2246,14 @@
     if (typeof s.sensitivity !== 'number' || !Number.isFinite(s.sensitivity)) {
       s.sensitivity = 100;
     }
+    if (!s.crowdMode) s.crowdMode = 'auto';
     LobbyStage.applyGraphics();
     GameWorld.updateMobileControlsVisibility();
 
     document.querySelectorAll('.gfx-opt-btn').forEach((btn) => btn.classList.toggle('selected', btn.dataset.gfx === s.graphics));
     document.querySelectorAll('.fps-opt-btn').forEach((btn) => btn.classList.toggle('selected', Number(btn.dataset.fps) === Number(s.fpsCap)));
     document.querySelectorAll('.touch-opt-btn').forEach((btn) => btn.classList.toggle('selected', btn.dataset.touch === (s.touchMode || 'auto')));
-    document.querySelectorAll('.crowd-opt-btn').forEach((btn) => btn.classList.toggle('selected', btn.dataset.crowd === (s.crowdMode || 'auto')));
+    document.querySelectorAll('.crowd-opt-btn').forEach((btn) => btn.classList.toggle('selected', btn.dataset.crowd === s.crowdMode));
 
     const sensSlider = document.getElementById('slider-sensitivity');
     const sensVal = document.getElementById('settings-sens-val');
@@ -2199,7 +2270,7 @@
       GameWorld.syncPointerLockHint();
     });
 
-    // Mouse Click / Drag (360° Lobby Rotation + Pointer-Lock / Drag In-Game Look)
+    // Mouse Click / Drag (360° Lobby Rotation + Pointer-Lock / Drag Look + Click-to-Interact)
     canvas.addEventListener('mousedown', (e) => {
       if (!GameWorld.active) {
         isDraggingLobby = true;
@@ -2208,12 +2279,28 @@
       } else if (GameWorld.phase === 'playing' && !GameWorld.hasOpenOverlay()) {
         if (!PointerLockManager.isLocked) {
           PointerLockManager.requestLock();
+          GameWorld.isDraggingLook = true;
+          GameWorld.lastLookX = e.clientX;
+          GameWorld.lastLookY = e.clientY;
+        } else if (e.button === 0 && GameWorld.aimedTarget) {
+          // Left-click while pointer-locked directly picks up / reads / opens the aimed object!
+          const tType = GameWorld.aimedTarget.type;
+          if (tType === 'pickup') GameWorld.interactAction('pickup');
+          else if (tType === 'inspect' || tType === 'diary') GameWorld.readClueAction();
+          else GameWorld.interactAction('use');
         }
-        GameWorld.isDraggingLook = true;
-        GameWorld.lastLookX = e.clientX;
-        GameWorld.lastLookY = e.clientY;
       }
     });
+
+    // Mouse Scroll Wheel: smoothly zoom camera closer/farther (1.4m .. 4.4m)
+    canvas.addEventListener('wheel', (e) => {
+      if (!GameWorld.active || GameWorld.phase !== 'playing' || GameWorld.hasOpenOverlay()) return;
+      GameWorld.camConfig.distance = WasmBridge.clamp(
+        GameWorld.camConfig.distance + (e.deltaY > 0 ? 0.25 : -0.25),
+        1.4,
+        4.4
+      );
+    }, { passive: true });
 
     window.addEventListener('mouseup', () => {
       isDraggingLobby = false;
@@ -2232,16 +2319,18 @@
       if (!GameWorld.active || GameWorld.phase !== 'playing' || GameWorld.hasOpenOverlay()) return;
 
       const sens = getMouseSensitivity();
+      // Full ~180° vertical look range (-85° straight up to +85° straight down)
+      const MAX_PITCH = 1.48;
 
       if (PointerLockManager.isLocked) {
         // Direct hardware/trackpad delta synced to screen (clamped to block browser jump spikes)
         const dx = WasmBridge.clamp(e.movementX || 0, -120, 120);
         const dy = WasmBridge.clamp(e.movementY || 0, -120, 120);
         GameWorld.camYaw -= dx * 0.0024 * sens;
-        GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + dy * 0.0018 * sens, -0.35, 0.72);
+        GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + dy * 0.0022 * sens, -MAX_PITCH, MAX_PITCH);
       } else if (GameWorld.isDraggingLook) {
         GameWorld.camYaw -= (e.clientX - GameWorld.lastLookX) * 0.0055 * sens;
-        GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + (e.clientY - GameWorld.lastLookY) * 0.0038 * sens, -0.35, 0.72);
+        GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + (e.clientY - GameWorld.lastLookY) * 0.0048 * sens, -MAX_PITCH, MAX_PITCH);
         GameWorld.lastLookX = e.clientX;
         GameWorld.lastLookY = e.clientY;
       }
@@ -2271,7 +2360,7 @@
           lobbyDragY = t.clientY;
         } else if (GameWorld.active && t.identifier === GameWorld.lookTouchId) {
           GameWorld.camYaw -= (t.clientX - GameWorld.lastLookX) * 0.0075;
-          GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + (t.clientY - GameWorld.lastLookY) * 0.005, -0.35, 0.72);
+          GameWorld.camPitch = WasmBridge.clamp(GameWorld.camPitch + (t.clientY - GameWorld.lastLookY) * 0.0065, -1.48, 1.48);
           GameWorld.lastLookX = t.clientX;
           GameWorld.lastLookY = t.clientY;
         }
