@@ -1,0 +1,60 @@
+{
+"version": "3.0.0",
+"wasmModule": null,
+"baseModels": {
+"version": "2.0.1",
+"sizeMB": 25.6,
+"files": [
+"base/v1.0.0/character.glb",
+"base/v1.0.0/map.glb"
+]
+},
+"models": {
+"map": {
+"autoFit": false,
+"autoGround": false,
+"centerXZ": false,
+"worldHalfSize": 110,
+"maxEmbeddedLights": 8,
+"skyColor": "#0c1320",
+"fogDensity": 0.0085,
+"ambientIntensity": 0.92,
+"sunIntensity": 1.15,
+"spawn": { "x": 0, "y": 0, "z": 0 },
+"rotation": { "x": 0, "y": 0, "z": 0 }
+},
+"character": {
+"autoFit": true,
+"targetHeight": 1.82,
+"colliderRadius": 0.36,
+"moveSpeed": 3.2,
+"runSpeed": 6.4,
+"crouchSpeed": 1.8,
+"jumpForce": 6.8,
+"gravity": 18.5,
+"cameraDistance": 3.0,
+"cameraStandHeight": 1.56,
+"cameraCrouchHeight": 1.08,
+"cameraShoulderOffset": 0.34,
+"cameraMargin": 0.22,
+"cameraMinDistance": 0.18,
+"startSeated": false,
+"spawn": { "x": 0, "y": 0.05, "z": 0 },
+"rotation": { "x": 0, "y": 3.1416, "z": 0 }
+}
+},
+"animations": {
+"idle": { "aliases": ["idle", "stand"], "loop": true, "fade": 0.16, "speed": 1.0, "duration": 0, "lockMovement": false },
+"move": { "aliases": ["move", "walk"], "loop": true, "fade": 0.15, "speed": 1.0, "duration": 0, "lockMovement": false },
+"run": { "aliases": ["run", "sprint"], "loop": true, "fade": 0.14, "speed": 1.0, "duration": 0, "lockMovement": false },
+"crouch": { "aliases": ["crouch", "sneak"], "loop": true, "fade": 0.16, "speed": 1.0, "duration": 0, "lockMovement": false },
+"jump": { "aliases": ["jump"], "loop": false, "fade": 0.10, "speed": 1.0, "duration": 0.55, "lockMovement": false },
+"sit": { "aliases": ["sit", "chair", "seated"], "loop": true, "fade": 0.18, "speed": 1.0, "duration": 0, "lockMovement": true },
+"pickup": { "aliases": ["pick", "grab"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.65, "lockMovement": false },
+"interact": { "aliases": ["open", "use", "push"], "loop": false, "fade": 0.14, "speed": 1.0, "duration": 0.55, "lockMovement": false },
+"read_letter": { "aliases": ["read", "letter"], "loop": false, "fade": 0.16, "speed": 1.0, "duration": 1.20, "lockMovement": false },
+"phone_talk": { "aliases": ["phone", "call", "talk"], "loop": true, "fade": 0.18, "speed": 1.0, "duration": 0, "lockMovement": true },
+"mission_failed": { "aliases": ["fail", "defeat", "lose"], "loop": false, "fade": 0.20, "speed": 1.0, "duration": 2.00, "lockMovement": true },
+"mission_passed": { "aliases": ["pass", "win", "victory"], "loop": false, "fade": 0.20, "speed": 1.0, "duration": 2.20, "lockMovement": true }
+}
+}
