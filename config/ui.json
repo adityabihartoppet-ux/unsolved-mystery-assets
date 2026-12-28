@@ -1,0 +1,15 @@
+{
+"version": "3.0.0",
+"theme": {
+"--accent": "#e6a82e",
+"--accent-hover": "#f2bc4b"
+},
+"texts": {},
+"widgets": [],
+"scripts": [],
+"templates": {
+"newspaper": "<div class="bg-[#ebe3cf] text-[#18181b] p-5 sm:p-6 border-2 border-[#27272a] font-serif shadow-2xl"><div class="border-b-4 border-double border-[#18181b] pb-2 mb-3 text-center"><div class="text-[10px] tracking-[0.28em] uppercase font-sans font-bold text-[#52525b]">{{SUBTITLE}}<div class="text-2xl sm:text-3xl font-black tracking-tight uppercase mt-0.5">CITY CHRONICLE<div class="flex justify-between text-[10px] font-mono mt-1 pt-1 border-t border-[#18181b]/30">{{DATE}}CRIME DESK<h2 class="text-xl sm:text-2xl font-extrabold leading-tight mb-3 uppercase">{{TITLE}}<p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line font-sans text-[#27272a]">{{BODY}}",
+"warrant": "<div class="bg-[#0e1522] text-slate-100 p-5 sm:p-6 border-2 border-[#e6a82e]/70"><div class="flex items-center justify-between border-b border-white/15 pb-3 mb-4"><div class="font-mono-ui text-[10px] tracking-[0.22em] text-[#e6a82e] uppercase">CID HEADQUARTERS • AUTHORIZED<h2 class="font-game text-2xl font-bold uppercase text-white mt-0.5">{{TITLE}}<div class="px-2.5 py-1 border border-[#e6a82e] text-[#e6a82e] font-mono-ui text-[10px] uppercase">OFFICIAL<p class="text-xs sm:text-sm font-mono-ui text-slate-200 leading-relaxed whitespace-pre-line">{{BODY}}<div class="mt-4 pt-3 border-t border-white/10 flex justify-between text-[10px] font-mono-ui text-slate-400">OFFICER: {{PLAYER_NAME}}{{DATE}}",
+"diary": "<div class="bg-[#1b1612] text-[#efe5d5] p-5 sm:p-6 border border-[#8c6b48]/60"><div class="font-mono-ui text-[10px] uppercase tracking-[0.22em] text-[#e6a82e] mb-1">{{SUBTITLE}}<h2 class="font-game text-2xl font-bold uppercase text-[#fff7e8] pb-2 mb-3 border-b border-[#8c6b48]/40">{{TITLE}}<p class="text-sm leading-relaxed whitespace-pre-line font-mono-ui text-[#e6dac6]">{{BODY}}"
+}
+}
