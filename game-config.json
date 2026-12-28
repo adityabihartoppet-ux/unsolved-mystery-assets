@@ -5,10 +5,7 @@
 "baseModels": {
 "version": "2.0.1",
 "sizeMB": 28.0,
-"files": [
-"base/v1.0.0/character.glb",
-"base/v1.0.0/map.glb"
-]
+"files": $$ "base/v1.0.0/character.glb", "base/v1.0.0/map.glb" $$
 },
 "models": {
 "map": {
@@ -142,247 +139,32 @@
 "lockMovement": true
 }
 },
-"interactables": [
-{
-"meshName": "CHAIR_PS_Detective_Start",
-"id": "chair_detective_start",
-"type": "sit",
-"label": "Detective Chair",
-"seatYaw": 0.0,
-"maxDistance": 3.0
-},
-{
-"meshName": "Door_PS_01_MainEntrance_Left",
-"id": "door_ps_main_l",
-"type": "door",
-"label": "Police Main Door (L)",
-"axis": "y",
-"openAngle": 95
-},
-{
-"meshName": "Door_PS_02_MainEntrance_Right",
-"id": "door_ps_main_r",
-"type": "door",
-"label": "Police Main Door (R)",
-"axis": "y",
-"openAngle": -95
-},
-{
-"meshName": "Door_PS_03_EastSide_Entry",
-"id": "door_ps_east_entry",
-"type": "door",
-"label": "East Officer Door",
-"axis": "y",
-"openAngle": 95
-},
-{
-"meshName": "Door_PS_13_Chief_Office",
-"id": "door_ps_chief_office",
-"type": "door",
-"label": "Chief of Police Office",
-"axis": "y",
-"openAngle": -95
-},
-{
-"meshName": "Door_PS_11_Armory_Security",
-"id": "door_ps_armory",
-"type": "door",
-"label": "Armory Door",
-"axis": "y",
-"openAngle": -95,
-"locked": true,
-"requiredKeyId": "key_armory",
-"consumeKey": false,
-"lockedMessage": "Armory locked. Chief authorization key required."
-},
-{
-"meshName": "Door_PS_14_JailCell_01_Gate",
-"id": "door_ps_cell_01",
-"type": "door",
-"label": "Jail Cell 01",
-"axis": "y",
-"openAngle": 95,
-"locked": true,
-"requiredKeyId": "key_jail",
-"lockedMessage": "Jail Cell 01 is locked."
-},
-{
-"meshName": "Door_H2_Main_Front",
-"id": "door_h2_main_front",
-"type": "door",
-"label": "Ajay Villa Front Door",
-"axis": "y",
-"openAngle": -95,
-"locked": true,
-"requiredKeyId": "key_ajay_villa",
-"consumeKey": false,
-"lockedMessage": "House 2 is locked. Collect the Search Warrant from the Chief's Desk in the Police Station and hold it in your Hand."
-}
-],
-"props": [
-{
-"id": "key_ajay_villa",
-"procedural": "warrant",
-"type": "pickup",
-"label": "House 2 Search Warrant",
-"pos": { "x": -36.20, "y": 1.13, "z": 48.30 },
-"rotY": 0.25,
-"scale": 1.0,
-"maxDistance": 3.6,
-"itemType": "letter",
-"description": "Official CID Search Warrant authorizing entry into House 02 (Plot 2 Villa).",
-"content": "CID HEADQUARTERS — OFFICIAL SEARCH WARRANT\n\nAssigned Officer: Detective {{PLAYER_NAME}}\nTarget Premises: House 02 (2-Floor Villa, South-East Plot 2)\n\nAuthorization granted to unlock and inspect the residence for evidence related to the City Ground investigation. Hold this warrant in your Main Hand [E] to unlock the Villa front door [F]."
-},
-{
-"id": "clue_rc_gear",
-"file": "props/rc_gear.glb",
-"procedural": "gear",
-"chapter": 1,
-"type": "pickup",
-"label": "Broken RC Gear",
-"pos": { "x": 42.5, "y": 0.05, "z": -41.0 },
-"rotY": 0.4,
-"scale": 1.0,
-"autoGround": true,
-"maxDistance": 3.5,
-"itemType": "clue",
-"description": "A small plastic gear found near the field.",
-"content": "Broken internal gear from a dismantled remote-control car found at the 50x50 Ground."
-}
-],
+"interactables": $$ { "meshName": "CHAIR_PS_Detective_Start", "id": "chair_detective_start", "type": "sit", "label": "Detective Chair", "seatYaw": 0.0, "maxDistance": 3.0 }, { "meshName": "Door_PS_01_MainEntrance_Left", "id": "door_ps_main_l", "type": "door", "label": "Police Main Door (L)", "axis": "y", "openAngle": 95 }, { "meshName": "Door_PS_02_MainEntrance_Right", "id": "door_ps_main_r", "type": "door", "label": "Police Main Door (R)", "axis": "y", "openAngle": -95 }, { "meshName": "Door_PS_03_EastSide_Entry", "id": "door_ps_east_entry", "type": "door", "label": "East Officer Door", "axis": "y", "openAngle": 95 }, { "meshName": "Door_PS_13_Chief_Office", "id": "door_ps_chief_office", "type": "door", "label": "Chief of Police Office", "axis": "y", "openAngle": -95 }, { "meshName": "Door_PS_11_Armory_Security", "id": "door_ps_armory", "type": "door", "label": "Armory Door", "axis": "y", "openAngle": -95, "locked": true, "requiredKeyId": "key_armory", "consumeKey": false, "lockedMessage": "Armory locked. Chief authorization key required." }, { "meshName": "Door_PS_14_JailCell_01_Gate", "id": "door_ps_cell_01", "type": "door", "label": "Jail Cell 01", "axis": "y", "openAngle": 95, "locked": true, "requiredKeyId": "key_jail", "lockedMessage": "Jail Cell 01 is locked." }, { "meshName": "Door_H2_Main_Front", "id": "door_h2_main_front", "type": "door", "label": "Ajay Villa Front Door", "axis": "y", "openAngle": -95, "locked": true, "requiredKeyId": "key_ajay_villa", "consumeKey": false, "lockedMessage": "House 2 is locked. Collect the Search Warrant from the Chief's Desk in the Police Station and hold it in your Hand." } $$,
+"props": $$ { "id": "key_ajay_villa", "procedural": "warrant", "type": "pickup", "label": "House 2 Search Warrant", "pos": { "x": -36.20, "y": 1.13, "z": 48.30 }, "rotY": 0.25, "scale": 1.0, "maxDistance": 3.6, "itemType": "letter", "description": "Official CID Search Warrant authorizing entry into House 02 (Plot 2 Villa).", "content": "CID HEADQUARTERS — OFFICIAL SEARCH WARRANT\\n\\nAssigned Officer: Detective {{PLAYER_NAME}}\\nTarget Premises: House 02 (2-Floor Villa, South-East Plot 2)\\n\\nAuthorization granted to unlock and inspect the residence for evidence related to the City Ground investigation. Hold this warrant in your Main Hand \[E$$ to unlock the Villa front door $$F$$." }, { "id": "clue_rc_gear", "file": "props/rc_gear.glb", "procedural": "gear", "chapter": 1, "type": "pickup", "label": "Broken RC Gear", "pos": { "x": 42.5, "y": 0.05, "z": -41.0 }, "rotY": 0.4, "scale": 1.0, "autoGround": true, "maxDistance": 3.5, "itemType": "clue", "description": "A small plastic gear found near the field.", "content": "Broken internal gear from a dismantled remote-control car found at the 50x50 Ground." } ],
 "ambient": {
-"npcs": [
-"ambient/npc1.glb"
-],
-"cars": [
-"ambient/car1.glb"
-]
+"npcs": $$ "ambient/npc1.glb" $$,
+"cars": $$ "ambient/car1.glb" $$
 },
-"deductions": [
-{
-"id": "lead_sample_ground_link",
-"clueIds": ["clue_sample_a", "clue_sample_b"],
-"title": "Sample Lead Template",
-"resultText": "Replace these clue IDs once full Part 1 clues are added.",
-"toast": "New lead unlocked in Case Notebook"
-}
-],
-"chapters": [
-{
-"id": 1,
-"title": "The Midnight Call",
-"briefing": "Detective {{PLAYER_NAME}}, an urgent report just came in at headquarters. Reach the 50x50 Ground to start your preliminary investigation.",
-"characterOverride": {
-"startSeated": true,
-"spawn": { "x": -39.40, "y": 0.32, "z": 39.72 },
-"rotation": { "x": 0, "y": 0.0, "z": 0 }
-},
-"missions": [
-{
-"title": "HEADQUARTERS CALL",
-"steps": [
-{
-"type": "delay",
-"objective": "Reviewing night files at your desk...",
-"seconds": 2.0
-},
-{
-"type": "phone_call",
-"objective": "Answer the urgent call from your Senior Officer.",
-"callerName": "SENIOR OFFICER",
-"callerSubtitle": "CID Control Room",
-"dialogues": [
-{
-"speaker": "Senior Officer",
-"text": "{{PLAYER_NAME}}, wake up. We have an urgent case at the 50x50 City Ground.",
-"duration": 4.2
-},
-{
-"speaker": "{{PLAYER_NAME}}",
-"text": "Sir, what happened at the Ground?",
-"duration": 3.0
-},
-{
-"speaker": "Senior Officer",
-"text": "A young woman named Priya has been found unresponsive near the North-East field. Leave the station immediately and inspect the site.",
-"duration": 5.0
-},
-{
-"speaker": "{{PLAYER_NAME}}",
-"text": "On my way, Sir. I will secure the area and report back.",
-"duration": 3.5
-}
-],
-"choice": {
-"prompt": "Accept the City Ground Investigation?",
-"acceptLabel": "HEAD OUT",
-"rejectLabel": "REFUSE",
-"rejectFailure": {
-"title": "CASE DECLINED",
-"letterHeader": "DISCIPLINARY ORDER • CID HQ",
-"letterBody": "Detective {{PLAYER_NAME}}, refusing an urgent active investigation has resulted in your removal from the case. Return to the briefing when ready."
-}
-},
-"declineFailure": {
-"title": "CALL MISSED",
-"letterHeader": "CONTROL ROOM LOG",
-"letterBody": "Detective {{PLAYER_NAME}}, you ignored an urgent dispatch call from headquarters. Answer the call to receive your assignment."
-},
-"toast": "Mission updated: Head to the 50x50 Ground"
-}
-]
-},
-{
-"title": "REACH THE GROUND",
-"steps": [
-{
-"type": "goto_zone",
-"objective": "Exit the Police Station and head to the 50x50 Ground South Gate.",
-"label": "Ground Gate",
-"target": { "x": 43.0, "y": 0.05, "z": -17.8 },
-"radius": 5.5,
-"toast": "Arrived at the City Ground entrance"
-},
-{
-"type": "goto_zone",
-"objective": "Enter the field and move toward the marked center area.",
-"label": "Crime Scene",
-"target": { "x": 43.0, "y": 0.05, "z": -43.0 },
-"radius": 6.5,
-"toast": "Crime scene area reached"
-},
-{
-"type": "complete_chapter",
-"objective": "Part 1 prototype route complete.",
-"summary": "Detective {{PLAYER_NAME}}, you reached the 50x50 Ground! Part 1 full clues and story missions can now be expanded inside game-config.json."
-}
-]
-}
-]
-},
-{
-"id": 2,
-"title": "Echoes in the Classroom",
-"briefing": "Follow the school trail across both floors of the NW Campus.",
-"missions": []
+"deductions": $$ { "id": "lead_sample_ground_link", "clueIds": \["clue_sample_a", "clue_sample_b"$$, "title": "Sample Lead Template", "resultText": "Replace these clue IDs once full Part 1 clues are added.", "toast": "New lead unlocked in Case Notebook" } ],
+"chapters": $$ { "id": 1, "title": "The Midnight Call", "briefing": "Detective {{PLAYER_NAME}}, an urgent report just came in at headquarters. Reach the 50x50 Ground to start your preliminary investigation.", "characterOverride": { "startSeated": true, "spawn": { "x": -39.40, "y": 0.32, "z": 39.72 }, "rotation": { "x": 0, "y": 0.0, "z": 0 } }, "missions": \[ { "title": "HEADQUARTERS CALL", "steps": \[ { "type": "delay", "objective": "Reviewing night files at your desk...", "seconds": 2.0 }, { "type": "phone_call", "objective": "Answer the urgent call from your Senior Officer.", "callerName": "SENIOR OFFICER", "callerSubtitle": "CID Control Room", "dialogues": \[ { "speaker": "Senior Officer", "text": "{{PLAYER_NAME}}, wake up. We have an urgent case at the 50x50 City Ground.", "duration": 4.2 }, { "speaker": "{{PLAYER_NAME}}", "text": "Sir, what happened at the Ground?", "duration": 3.0 }, { "speaker": "Senior Officer", "text": "A young woman named Priya has been found unresponsive near the North-East field. Leave the station immediately and inspect the site.", "duration": 5.0 }, { "speaker": "{{PLAYER_NAME}}", "text": "On my way, Sir. I will secure the area and report back.", "duration": 3.5 } $$, "choice": { "prompt": "Accept the City Ground Investigation?", "acceptLabel": "HEAD OUT", "rejectLabel": "REFUSE", "rejectFailure": { "title": "CASE DECLINED", "letterHeader": "DISCIPLINARY ORDER • CID HQ", "letterBody": "Detective {{PLAYER_NAME}}, refusing an urgent active investigation has resulted in your removal from the case. Return to the briefing when ready." } }, "declineFailure": { "title": "CALL MISSED", "letterHeader": "CONTROL ROOM LOG", "letterBody": "Detective {{PLAYER_NAME}}, you ignored an urgent dispatch call from headquarters. Answer the call to receive your assignment." }, "toast": "Mission updated: Head to the 50x50 Ground" } ] }, { "title": "REACH THE GROUND", "steps": $$ { "type": "goto_zone", "objective": "Exit the Police Station and head to the 50x50 Ground South Gate.", "label": "Ground Gate", "target": { "x": 43.0, "y": 0.05, "z": -17.8 }, "radius": 5.5, "toast": "Arrived at the City Ground entrance" }, { "type": "goto_zone", "objective": "Enter the field and move toward the marked center area.", "label": "Crime Scene", "target": { "x": 43.0, "y": 0.05, "z": -43.0 }, "radius": 6.5, "toast": "Crime scene area reached" }, { "type": "complete_chapter", "objective": "Part 1 prototype route complete.", "summary": "Detective {{PLAYER_NAME}}, you reached the 50x50 Ground! Part 1 full clues and story missions can now be expanded inside game-config.json." } $$ } ] }, { "id": 2, "title": "Echoes in the Classroom", "briefing": "Follow the school trail across both floors of the NW Campus.", "missions": 
 },
 {
 "id": 3,
 "title": "The Missing Pieces",
 "briefing": "Search House 01 for background clues connecting the friend circle.",
-"missions": []
+"missions": 
 },
 {
 "id": 4,
 "title": "Inside the Villa",
 "briefing": "Investigate Ajay's 2-floor modern villa and uncover hidden records.",
-"missions": []
+"missions": 
 },
 {
 "id": 5,
 "title": "Breaking the Simulation",
 "briefing": "Connect every piece of evidence on the board and close the case.",
-"missions": []
+"missions": 
 }
 ]
 }
