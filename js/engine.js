@@ -1631,6 +1631,8 @@
 
         walls.push({
           id,
+          mesh: node,
+          linkedMesh: ud.linked_mesh ? String(ud.linked_mesh) : '',
           minX: b.min.x,
           maxX: b.max.x,
           minY: b.min.y,
@@ -1680,7 +1682,14 @@
         const axis = entry.axis || 'y';
         const angleRad = ((entry.openAngle !== undefined ? entry.openAngle : 95) * Math.PI) / 180;
         entry.node.rotation[axis] = entry.baseRot[axis] + angleRad * entry.progress;
-        if (entry.colliderRef) entry.colliderRef.disabled = entry.progress > 0.45;
+        const shouldDisable = entry.progress > 0.35;
+        if (Array.isArray(entry.colliderRefs) && entry.colliderRefs.length > 0) {
+          for (let i = 0; i < entry.colliderRefs.length; i++) {
+            entry.colliderRefs[i].disabled = shouldDisable;
+          }
+        } else if (entry.colliderRef) {
+          entry.colliderRef.disabled = shouldDisable;
+        }
       }
     },
 
@@ -1849,9 +1858,36 @@
       });
 
       const prefixEntries = Object.entries(CONFIG.INTERACTABLE_PREFIXES);
+      const registeredNodes = new Set();
+      let doorCount = 0;
+      let linkedDoorCount = 0;
+
+      const hasRegisteredAncestor = (node) => {
+        let cur = node.parent;
+        while (cur && cur !== mapRoot) {
+          if (registeredNodes.has(cur)) return true;
+          cur = cur.parent;
+        }
+        return false;
+      };
+
+      const isDescendantOf = (candidate, ancestor) => {
+        let cur = candidate ? candidate.parent : null;
+        while (cur && cur !== mapRoot) {
+          if (cur === ancestor) return true;
+          cur = cur.parent;
+        }
+        return false;
+      };
 
       mapRoot.traverse((node) => {
         if (!node.name) return;
+
+        // GLTFLoader splits multi-material Blender doors into a parent Group
+        // (`Door_PS_01`) + child Meshes (`Door_PS_01_1`, `_2`, `_3`). Skip any
+        // descendant of an already-registered node so child primitives never
+        // overwrite `interactableId` with a colliderRef=null duplicate entry!
+        if (hasRegisteredAncestor(node)) return;
 
         const jsonCfg = jsonByMesh.get(node.name) || null;
         let detectedType = jsonCfg ? jsonCfg.type : null;
@@ -1907,20 +1943,32 @@
           description: (jsonCfg && jsonCfg.description) || '',
           content: (jsonCfg && jsonCfg.content) || '',
           maxDistance: Number(jsonCfg && jsonCfg.maxDistance) || 3.4,
-          colliderRef: null
+          colliderRef: null,
+          colliderRefs: []
         };
 
         if (detectedType === 'door' && wallColliders.length) {
+          doorCount++;
           const upperMesh = node.name.toUpperCase();
-          const col = wallColliders.find((c) => {
+          const matchedCols = wallColliders.filter((c) => {
             const cUp = c.id.toUpperCase();
-            return cUp === `COL_${upperMesh}` || cUp === `COLLIDER_${upperMesh}`;
+            if (cUp === `COL_${upperMesh}` || cUp === `COLLIDER_${upperMesh}`) return true;
+            if (c.linkedMesh && c.linkedMesh.toUpperCase() === upperMesh) return true;
+            if (c.mesh && isDescendantOf(c.mesh, node)) return true;
+            return false;
           });
-          if (col) entry.colliderRef = col;
+          entry.colliderRefs = matchedCols;
+          entry.colliderRef = matchedCols[0] || null;
+          if (matchedCols.length > 0) linkedDoorCount++;
         }
 
+        registeredNodes.add(node);
         this.registerEntry(entry);
       });
+
+      console.info(
+        `[InteractableManager] Bound ${this.entries.size} interactables | Doors: ${doorCount} (${linkedDoorCount} with colliders linked)`
+      );
     }
 
     registerEntry(entry) {
@@ -1933,7 +1981,9 @@
           return;
         }
         child.userData.interactableId = entry.id;
-        this.raycastMeshes.push(child);
+        if (!this.raycastMeshes.includes(child)) {
+          this.raycastMeshes.push(child);
+        }
       });
     }
 
@@ -1974,7 +2024,8 @@
         description: propCfg.description || '',
         content: propCfg.inspectText || propCfg.content || '',
         maxDistance: Number(propCfg.maxDistance) || 3.6,
-        colliderRef: null
+        colliderRef: null,
+        colliderRefs: []
       };
       this.registerEntry(entry);
       return entry;
