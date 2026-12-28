@@ -946,6 +946,31 @@
       return SaveStore.meta.installedBaseVersion !== this.config.baseModels.version;
     },
 
+    /** Collects unique optional GLB paths (NPCs, Cars, Props) for pre-caching. */
+    getOptionalAssetFiles() {
+      const files = [];
+      const pushUnique = (f) => {
+        if (typeof f === 'string' && f.trim() && !files.includes(f.trim())) {
+          files.push(f.trim());
+        }
+      };
+
+      const manAmb = (this.assetsManifest && this.assetsManifest.ambient) || {};
+      const cfgAmb = (this.config && this.config.ambient) || {};
+      const npcs = (Array.isArray(manAmb.npcs) && manAmb.npcs.length) ? manAmb.npcs : (cfgAmb.npcs || []);
+      const cars = (Array.isArray(manAmb.cars) && manAmb.cars.length) ? manAmb.cars : (cfgAmb.cars || []);
+      npcs.forEach(pushUnique);
+      cars.forEach(pushUnique);
+
+      const manProps = (this.assetsManifest && Array.isArray(this.assetsManifest.props)) ? this.assetsManifest.props : [];
+      const cfgProps = (this.config && Array.isArray(this.config.props)) ? this.config.props : [];
+      [...cfgProps, ...manProps].forEach((p) => {
+        if (p && p.file) pushUnique(p.file);
+      });
+
+      return files;
+    },
+
     async downloadBaseAssets(onStateChange) {
       if (this.isDownloading || !this.config) return;
       this.isDownloading = true;
@@ -971,49 +996,61 @@
         await this.safeCacheDelete(CONFIG.CACHE_BASE_NAME);
         const cache = await this.safeCacheOpen(CONFIG.CACHE_BASE_NAME);
 
-        const files = [...this.getBaseModelFiles()];
-        if (this.config.wasmModule) files.push(this.config.wasmModule);
+        const requiredFiles = [...this.getBaseModelFiles()];
+        if (this.config.wasmModule) requiredFiles.push(this.config.wasmModule);
+        const optionalFiles = this.getOptionalAssetFiles().filter((f) => !requiredFiles.includes(f));
 
-        const totalFiles = Math.max(1, files.length);
+        const downloadQueue = [
+          ...requiredFiles.map((rel) => ({ rel, required: true })),
+          ...optionalFiles.map((rel) => ({ rel, required: false }))
+        ];
+
+        const totalFiles = Math.max(1, downloadQueue.length);
         const spanPerFile = 85 / totalFiles;
 
-        for (let i = 0; i < files.length; i++) {
-          const rel = files[i];
+        for (let i = 0; i < downloadQueue.length; i++) {
+          const { rel, required } = downloadQueue[i];
           const filename = rel.split('/').pop();
           const basePct = 10 + i * spanPerFile;
           setProgress(basePct, `Connecting ${filename}...`);
 
-          const { blob, contentType } = await this.downloadBlobWithProgress(rel, (loaded, total) => {
-            const loadedMB = (loaded / 1e6).toFixed(1);
-            if (total > 0) {
-              const frac = Math.min(1, loaded / total);
-              const totalMB = (total / 1e6).toFixed(1);
-              setProgress(basePct + frac * spanPerFile, `${filename} (${loadedMB} / ${totalMB} MB)`);
-            } else {
-              setProgress(basePct + spanPerFile * 0.5, `${filename} (${loadedMB} MB)...`);
-            }
-          });
+          try {
+            const { blob, contentType } = await this.downloadBlobWithProgress(rel, (loaded, total) => {
+              const loadedMB = (loaded / 1e6).toFixed(1);
+              if (total > 0) {
+                const frac = Math.min(1, loaded / total);
+                const totalMB = (total / 1e6).toFixed(1);
+                setProgress(basePct + frac * spanPerFile, `${filename} (${loadedMB} / ${totalMB} MB)`);
+              } else {
+                setProgress(basePct + spanPerFile * 0.5, `${filename} (${loadedMB} MB)...`);
+              }
+            });
 
-          if (cache) {
-            try {
-              const cacheResp = new Response(blob, {
-                status: 200,
-                headers: { 'Content-Type': contentType }
-              });
-              await cache.put(this.getCacheKey(rel), cacheResp);
-            } catch (cacheErr) {
-              console.warn(`[AssetManager] Cache store skipped for ${filename}:`, cacheErr);
+            if (cache) {
+              try {
+                const cacheResp = new Response(blob, {
+                  status: 200,
+                  headers: { 'Content-Type': contentType }
+                });
+                const cacheKey = this.getCacheKey(rel.replace(/^https?:\/\/[^/]+\//i, ''));
+                await cache.put(cacheKey, cacheResp);
+              } catch (cacheErr) {
+                console.warn(`[AssetManager] Cache store skipped for ${filename}:`, cacheErr);
+              }
             }
+          } catch (fileErr) {
+            if (required) throw fileErr;
+            console.warn(`[AssetManager] Optional asset skipped (${rel}):`, fileErr.message || fileErr);
           }
         }
 
         SaveStore.meta.installedBaseVersion = this.config.baseModels.version;
         SaveStore.save();
 
-        setProgress(100, "Assets ready");
+        setProgress(100, "All assets ready");
         await UIUtils.sleep(160);
         await LobbyStage.loadLobbyCharacter();
-        UIUtils.showToast("Fresh 3D assets cached");
+        UIUtils.showToast("3D models, NPCs & Cars cached");
         this.updateStorageEstimate();
       } catch (err) {
         UIUtils.openNotice("DOWNLOAD FAILED", err.message);
@@ -1536,6 +1573,7 @@
       const walls = [];
       const floors = [];
       const ramps = [];
+      const cameraColliders = [];
       const visited = new Set();
       mapRoot.updateMatrixWorld(true);
 
@@ -1594,7 +1632,7 @@
           return;
         }
 
-        // 2. Walkable Horizontal Floor Slabs & Steps
+        // 2. Walkable Horizontal Floor Slabs & Steps (also act as ceilings for lower floors!)
         const isFloor = (
           role === 'floor' ||
           upper.startsWith("COL_FLOOR") ||
@@ -1602,34 +1640,47 @@
           upper.includes("_FLOOR_") ||
           upper.includes("PORCH_SLAB") ||
           upper.includes("PORCH_STEP") ||
+          (upper.includes("PORCH_") && !upper.includes("PILLAR")) ||
+          upper.includes("SLAB_SCH_F2") ||
+          upper.includes("MIDLANDING") ||
+          upper.includes("FLOORDECK") ||
+          upper.includes("STAGEDECK") ||
+          upper.includes("PRAYERSTAGE") ||
           b.max.y <= 0.26
         );
         if (isFloor) {
           if (b.max.y > 0.02) {
-            floors.push({
+            const floorEntry = {
               id,
               minX: b.min.x,
               maxX: b.max.x,
               minY: b.min.y,
+              maxY: b.max.y,
               topY: b.max.y,
               minZ: b.min.z,
               maxZ: b.max.z,
+              role: 'floor',
               disabled: false
-            });
+            };
+            floors.push(floorEntry);
+            cameraColliders.push(floorEntry);
           }
           return;
         }
 
-        // 3. 3D Wall / Furniture / Door / Overhead Colliders
-        const isCeilingOrOverhead = (
+        // 3. 3D Wall / Furniture / Door / Ceiling / Overhead Colliders
+        const isCeiling = (
           role === 'ceiling' ||
-          role === 'overhead' ||
           upper.includes('ROOF') ||
-          upper.includes('CEILING') ||
-          upper.includes('DOORHEAD')
+          upper.includes('CEILING')
+        );
+        const isOverhead = (
+          role === 'overhead' ||
+          upper.includes('DOORHEAD') ||
+          upper.includes('_HEADER_')
         );
 
-        walls.push({
+        const wallEntry = {
           id,
           mesh: node,
           linkedMesh: ud.linked_mesh ? String(ud.linked_mesh) : '',
@@ -1639,15 +1690,52 @@
           maxY: b.max.y,
           minZ: b.min.z,
           maxZ: b.max.z,
-          role: isCeilingOrOverhead ? 'overhead' : (role || 'wall'),
+          role: isCeiling ? 'ceiling' : (isOverhead ? 'overhead' : (role || 'wall')),
           disabled: false
-        });
+        };
+        walls.push(wallEntry);
+        // Include ALL walls, closed doors, doorheads & roof ceilings in 3D camera collision
+        cameraColliders.push(wallEntry);
+      });
+
+      // 4. Also index solid visual overhead Roof / Canopy / Skylight slabs that
+      //    may not have a dedicated COL_ box so the camera NEVER clips through any roof!
+      let extraRoofCount = 0;
+      mapRoot.traverse((node) => {
+        if (!node.isMesh || !node.visible || visited.has(node)) return;
+        const upper = (node.name || '').toUpperCase();
+        const isVisualRoof = (
+          upper.startsWith('ROOF_') ||
+          upper.includes('_ROOF_') ||
+          upper.includes('CANOPY') ||
+          upper.includes('SKYLIGHT')
+        );
+        if (!isVisualRoof) return;
+
+        const b = new THREE.Box3().setFromObject(node);
+        if (b.isEmpty()) return;
+        const height = b.max.y - b.min.y;
+        // Pure overhead horizontal roof/canopy/skylight slab only (never tall pillars/towers)
+        if (b.min.y >= 2.1 && height > 0.01 && height <= 2.6) {
+          cameraColliders.push({
+            id: `CAM_${node.name}`,
+            minX: b.min.x,
+            maxX: b.max.x,
+            minY: b.min.y,
+            maxY: b.max.y,
+            minZ: b.min.z,
+            maxZ: b.max.z,
+            role: 'ceiling',
+            disabled: false
+          });
+          extraRoofCount++;
+        }
       });
 
       console.info(
-        `[ModelManager] Colliders indexed -> Walls: ${walls.length}, Floors: ${floors.length}, Ramps: ${ramps.length}`
+        `[ModelManager] Colliders indexed -> Walls: ${walls.length}, Floors: ${floors.length}, Ramps: ${ramps.length}, CameraBlockers: ${cameraColliders.length} (+${extraRoofCount} visual roofs)`
       );
-      return { walls, floors, ramps };
+      return { walls, floors, ramps, cameraColliders };
     }
   };
 
@@ -2132,9 +2220,10 @@
   }
 
   /* =========================================================================
-     9B. DYNAMIC PROP MANAGER (`game_assets.json` External Pickup / Clue GLBs)
+     9B. DYNAMIC PROP MANAGER (`game_assets.json` + `game-config.json` Props)
      - Loads ONLY active-chapter props so RAM & mobile FPS stay clean.
-     - Automatically skips already-collected pickups when resuming a save.
+     - Supports built-in procedural 3D props (`warrant`, `document`, `key`,
+       `gear`) if no `.glb` file is set or uploaded yet.
      ========================================================================= */
   const PropManager = {
     spawnedNodes: [],
@@ -2153,14 +2242,95 @@
       this.spawnedNodes = [];
     },
 
+    createProceduralProp(kind = 'document') {
+      const group = new THREE.Group();
+      const k = String(kind || 'document').toLowerCase();
+
+      if (k === 'warrant' || k === 'document' || k === 'folder' || k === 'diary') {
+        const folderColor = k === 'diary' ? 0x3b2314 : (k === 'warrant' ? 0x1e3a5f : 0xc29b61);
+        const folder = new THREE.Mesh(
+          new THREE.BoxGeometry(0.30, 0.024, 0.22),
+          new THREE.MeshStandardMaterial({ color: folderColor, roughness: 0.55 })
+        );
+        folder.position.y = 0.012;
+        group.add(folder);
+
+        const sheet = new THREE.Mesh(
+          new THREE.BoxGeometry(0.26, 0.008, 0.18),
+          new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            emissive: 0xe6a82e,
+            emissiveIntensity: 0.18,
+            roughness: 0.4
+          })
+        );
+        sheet.position.set(0, 0.026, 0);
+        group.add(sheet);
+
+        const seal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.024, 0.01, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0xe6a82e,
+            emissive: 0xe6a82e,
+            emissiveIntensity: 0.45,
+            metalness: 0.7,
+            roughness: 0.25
+          })
+        );
+        seal.position.set(0.08, 0.032, 0.05);
+        group.add(seal);
+      } else if (k === 'gear') {
+        const gear = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.028, 12),
+          new THREE.MeshStandardMaterial({
+            color: 0xd97706,
+            emissive: 0xe6a82e,
+            emissiveIntensity: 0.25,
+            metalness: 0.5,
+            roughness: 0.35
+          })
+        );
+        gear.position.y = 0.016;
+        group.add(gear);
+      } else {
+        const key = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.025, 0.06),
+          new THREE.MeshStandardMaterial({
+            color: 0xe6a82e,
+            emissive: 0xe6a82e,
+            emissiveIntensity: 0.3,
+            metalness: 0.85,
+            roughness: 0.22
+          })
+        );
+        key.position.y = 0.015;
+        group.add(key);
+      }
+
+      return group;
+    },
+
     async spawnForChapter(scene, chapterId, interactables, collectedIds = []) {
       this.clear(scene);
-      const manifest = AssetManager.assetsManifest;
-      if (!scene || !manifest || !Array.isArray(manifest.props) || manifest.props.length === 0) return 0;
+      if (!scene) return 0;
+
+      const manProps = (AssetManager.assetsManifest && Array.isArray(AssetManager.assetsManifest.props))
+        ? AssetManager.assetsManifest.props
+        : [];
+      const cfgProps = (AssetManager.config && Array.isArray(AssetManager.config.props))
+        ? AssetManager.config.props
+        : [];
+
+      // Merge props from game_assets.json + game-config.json (deduplicated by id)
+      const byId = new Map();
+      cfgProps.forEach((p) => { if (p && p.id) byId.set(p.id, p); });
+      manProps.forEach((p) => { if (p && p.id) byId.set(p.id, p); });
+      const allProps = Array.from(byId.values());
+      if (allProps.length === 0) return 0;
 
       const collectedSet = new Set(collectedIds || []);
-      const activeProps = manifest.props.filter((p) => {
-        if (!p || !p.id || !p.file) return false;
+      const activeProps = allProps.filter((p) => {
+        if (!p || !p.id || (!p.file && !p.procedural)) return false;
         if (p.chapter !== undefined && p.chapter !== null && Number(p.chapter) !== Number(chapterId)) return false;
         if (Array.isArray(p.chapters) && !p.chapters.includes(Number(chapterId))) return false;
         return true;
@@ -2169,30 +2339,49 @@
       let loadedCount = 0;
       for (let i = 0; i < activeProps.length; i++) {
         const p = activeProps[i];
-        try {
-          const { root } = await ModelManager.loadExternalModel(p.file, {
-            scale: p.scale !== undefined ? p.scale : 1.0,
-            autoGround: p.autoGround !== undefined ? Boolean(p.autoGround) : true,
-            centerXZ: p.centerXZ !== undefined ? Boolean(p.centerXZ) : true,
-            spawn: p.pos || p.spawn || { x: 0, y: 0, z: 0 },
-            rotation: p.rot || p.rotation || { x: 0, y: Number(p.rotY) || 0, z: 0 },
-            castShadow: SaveStore.meta.settings.graphics === 'high',
-            receiveShadow: true
-          }, false);
+        let root = null;
 
-          root.name = `PROP_${p.id}`;
-          scene.add(root);
-          this.spawnedNodes.push(root);
-
-          const entry = interactables.registerDynamicProp(root, p);
-          if (entry && collectedSet.has(p.id) && (p.type === 'pickup' || p.consumeOnRead)) {
-            entry.collected = true;
-            root.visible = false;
+        if (p.file) {
+          try {
+            const loaded = await ModelManager.loadExternalModel(p.file, {
+              scale: p.scale !== undefined ? p.scale : 1.0,
+              autoGround: p.autoGround !== undefined ? Boolean(p.autoGround) : true,
+              centerXZ: p.centerXZ !== undefined ? Boolean(p.centerXZ) : true,
+              spawn: p.pos || p.spawn || { x: 0, y: 0, z: 0 },
+              rotation: p.rot || p.rotation || { x: 0, y: Number(p.rotY) || 0, z: 0 },
+              castShadow: SaveStore.meta.settings.graphics === 'high',
+              receiveShadow: true
+            }, false);
+            root = loaded.root;
+          } catch (err) {
+            console.warn(`[PropManager] External GLB unavailable for ${p.id} (${p.file}), checking procedural fallback:`, err);
           }
-          loadedCount++;
-        } catch (err) {
-          console.warn(`[PropManager] Skipped prop ${p.id} (${p.file}):`, err);
         }
+
+        if (!root && p.procedural) {
+          root = this.createProceduralProp(p.procedural);
+          const pos = p.pos || p.spawn || { x: 0, y: 0, z: 0 };
+          root.position.set(Number(pos.x) || 0, Number(pos.y) || 0, Number(pos.z) || 0);
+          root.rotation.set(
+            Number(p.rot && p.rot.x) || 0,
+            Number(p.rotY !== undefined ? p.rotY : (p.rot && p.rot.y)) || 0,
+            Number(p.rot && p.rot.z) || 0
+          );
+          if (typeof p.scale === 'number') root.scale.setScalar(p.scale);
+        }
+
+        if (!root) continue;
+
+        root.name = `PROP_${p.id}`;
+        scene.add(root);
+        this.spawnedNodes.push(root);
+
+        const entry = interactables.registerDynamicProp(root, p);
+        if (entry && collectedSet.has(p.id) && (p.type === 'pickup' || p.consumeOnRead)) {
+          entry.collected = true;
+          root.visible = false;
+        }
+        loadedCount++;
       }
 
       if (loadedCount > 0) {
@@ -2245,26 +2434,15 @@
       return { maxNpcs: 6, maxCars: 3 };
     },
 
-    clear(scene) {
-      const disposeGroup = (list) => {
-        list.forEach((item) => {
-          if (scene && item.root && item.root.parent === scene) scene.remove(item.root);
-          if (item.root) {
-            item.root.traverse((obj) => {
-              if (obj.geometry) obj.geometry.dispose();
-              if (obj.material) {
-                if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-                else obj.material.dispose();
-              }
-            });
-          }
-        });
-      };
-      disposeGroup(this.npcs);
-      disposeGroup(this.cars);
-      this.npcs = [];
-      this.cars = [];
-      this.active = false;
+    pickNearbyLane(lanes, playerPos) {
+      if (!playerPos || !lanes || lanes.length === 0) return lanes[0];
+      // Prefer lanes whose perpendicular distance from player is within visible street radius
+      const nearby = lanes.filter((l) => {
+        const perp = l.axis === 'x' ? Math.abs(playerPos.z - l.fixed) : Math.abs(playerPos.x - l.fixed);
+        return perp <= 54.0;
+      });
+      const pool = nearby.length > 0 ? nearby : lanes;
+      return pool[Math.floor(Math.random() * pool.length)];
     },
 
     placeOnLane(entity, lane, playerPos, preferRingRadius = true) {
@@ -2272,7 +2450,7 @@
       let along;
       if (preferRingRadius && playerPos) {
         const playerAlong = lane.axis === 'x' ? playerPos.x : playerPos.z;
-        const offset = (44 + Math.random() * 14) * (Math.random() > 0.5 ? 1 : -1);
+        const offset = (22 + Math.random() * 24) * (Math.random() > 0.5 ? 1 : -1);
         along = WasmBridge.clamp(playerAlong + offset, lane.min, lane.max);
       } else {
         along = lane.min + Math.random() * (lane.max - lane.min);
@@ -2292,12 +2470,26 @@
       const { maxNpcs, maxCars } = this.getPoolLimits();
       if (!scene || (maxNpcs === 0 && maxCars === 0)) return;
 
-      const amb = (AssetManager.assetsManifest && AssetManager.assetsManifest.ambient) ||
-                  (AssetManager.config && AssetManager.config.ambient) || null;
-      if (!amb) return;
+      const manAmb = (AssetManager.assetsManifest && AssetManager.assetsManifest.ambient) || {};
+      const cfgAmb = (AssetManager.config && AssetManager.config.ambient) || {};
+      const npcFiles = (Array.isArray(manAmb.npcs) && manAmb.npcs.length)
+        ? manAmb.npcs
+        : (Array.isArray(cfgAmb.npcs) ? cfgAmb.npcs : []);
+      const carFiles = (Array.isArray(manAmb.cars) && manAmb.cars.length)
+        ? manAmb.cars
+        : (Array.isArray(cfgAmb.cars) ? cfgAmb.cars : []);
+      if (npcFiles.length === 0 && carFiles.length === 0) return;
 
-      const npcFiles = Array.isArray(amb.npcs) ? amb.npcs : [];
-      const carFiles = Array.isArray(amb.cars) ? amb.cars : [];
+      // Warm up Cache API once per unique GLB so spawning multiple pool instances never re-downloads
+      const uniqueFiles = Array.from(new Set([...npcFiles, ...carFiles]));
+      for (let i = 0; i < uniqueFiles.length; i++) {
+        try {
+          const warmed = await AssetManager.getCachedAssetUrl(uniqueFiles[i], true);
+          if (warmed && warmed.revoke && warmed.url) URL.revokeObjectURL(warmed.url);
+        } catch (warmErr) {
+          console.warn(`[AmbientTraffic] Could not fetch ${uniqueFiles[i]}:`, warmErr);
+        }
+      }
 
       // Load pooled street NPCs
       for (let i = 0; i < maxNpcs && npcFiles.length > 0; i++) {
@@ -2327,7 +2519,7 @@
             speed: 1.35 + Math.random() * 0.45,
             lane: null
           };
-          this.placeOnLane(entity, this.NPC_LANES[i % this.NPC_LANES.length], playerPos, true);
+          this.placeOnLane(entity, this.pickNearbyLane(this.NPC_LANES, playerPos), playerPos, true);
           scene.add(root);
           this.npcs.push(entity);
         } catch (err) {
@@ -2355,7 +2547,7 @@
             currentSpeed: 6.0,
             lane: null
           };
-          this.placeOnLane(entity, this.CAR_LANES[i % this.CAR_LANES.length], playerPos, true);
+          this.placeOnLane(entity, this.pickNearbyLane(this.CAR_LANES, playerPos), playerPos, true);
           scene.add(root);
           this.cars.push(entity);
         } catch (err) {
@@ -2371,8 +2563,8 @@
 
     update(dt, playerPos) {
       if (!this.active || !playerPos) return;
-      const recycleDist = 68.0;
-      const animLodDist = 35.0;
+      const recycleDist = 78.0;
+      const animLodDist = 38.0;
 
       for (let i = 0; i < this.npcs.length; i++) {
         const npc = this.npcs[i];
@@ -2386,7 +2578,7 @@
         const along = lane.axis === 'x' ? npc.root.position.x : npc.root.position.z;
 
         if (dist > recycleDist || along < lane.min || along > lane.max) {
-          const nextLane = this.NPC_LANES[Math.floor(Math.random() * this.NPC_LANES.length)];
+          const nextLane = this.pickNearbyLane(this.NPC_LANES, playerPos);
           this.placeOnLane(npc, nextLane, playerPos, true);
         } else if (npc.mixer && dist <= animLodDist) {
           npc.mixer.update(dt);
@@ -2414,7 +2606,7 @@
         const along = lane.axis === 'x' ? car.root.position.x : car.root.position.z;
 
         if (dist > recycleDist || along < lane.min || along > lane.max) {
-          const nextLane = this.CAR_LANES[Math.floor(Math.random() * this.CAR_LANES.length)];
+          const nextLane = this.pickNearbyLane(this.CAR_LANES, playerPos);
           this.placeOnLane(car, nextLane, playerPos, true);
           car.currentSpeed = car.maxSpeed * 0.7;
         }
