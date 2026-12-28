@@ -1,10 +1,10 @@
 {
-"version": "2.0.1",
+"version": "2.0.2",
 "latestReleased": 1,
 "wasmModule": null,
 "baseModels": {
 "version": "2.0.0",
-"sizeMB": 20,
+"sizeMB": 25.6,
 "files": [
 "base/v1.0.0/character.glb",
 "base/v1.0.0/map.glb"
@@ -176,6 +176,14 @@
 "openAngle": 95
 },
 {
+"meshName": "Door_PS_13_Chief_Office",
+"id": "door_ps_chief_office",
+"type": "door",
+"label": "Chief of Police Office",
+"axis": "y",
+"openAngle": -95
+},
+{
 "meshName": "Door_PS_11_Armory_Security",
 "id": "door_ps_armory",
 "type": "door",
@@ -207,20 +215,55 @@
 "openAngle": -95,
 "locked": true,
 "requiredKeyId": "key_ajay_villa",
-"lockedMessage": "Door locked. Search warrant or villa key required."
+"consumeKey": false,
+"lockedMessage": "House 2 is locked. Collect the Search Warrant from the Chief's Desk in the Police Station and hold it in your Hand."
 }
 ],
-"props": [],
+"props": [
+{
+"id": "key_ajay_villa",
+"procedural": "warrant",
+"type": "pickup",
+"label": "House 2 Search Warrant",
+"pos": { "x": -36.20, "y": 1.13, "z": 48.30 },
+"rotY": 0.25,
+"scale": 1.0,
+"maxDistance": 3.6,
+"itemType": "letter",
+"description": "Official CID Search Warrant authorizing entry into House 02 (Plot 2 Villa).",
+"content": "CID HEADQUARTERS — OFFICIAL SEARCH WARRANT\n\nAssigned Officer: Detective {{PLAYER_NAME}}\nTarget Premises: House 02 (2-Floor Villa, South-East Plot 2)\n\nAuthorization granted to unlock and inspect the residence for evidence related to the City Ground investigation. Hold this warrant in your Main Hand [E] to unlock the Villa front door [F]."
+},
+{
+"id": "clue_rc_gear",
+"file": "props/rc_gear.glb",
+"procedural": "gear",
+"chapter": 1,
+"type": "pickup",
+"label": "Broken RC Gear",
+"pos": { "x": 42.5, "y": 0.05, "z": -41.0 },
+"rotY": 0.4,
+"scale": 1.0,
+"autoGround": true,
+"maxDistance": 3.5,
+"itemType": "clue",
+"description": "A small plastic gear found near the field.",
+"content": "Broken internal gear from a dismantled remote-control car found at the 50x50 Ground."
+}
+],
 "ambient": {
-"npcs": [],
-"cars": []
+"npcs": [
+"ambient/npc1.glb"
+],
+"cars": [
+"ambient/car1.glb"
+]
 },
 "deductions": [
 {
 "id": "lead_sample_ground_link",
 "clueIds": ["clue_sample_a", "clue_sample_b"],
 "title": "Sample Lead Template",
-"resultText": "Replace these clue IDs once full Part 1 clues are added to game_assets.json.",
+"resultText": "Replace these clue IDs once full Part 1 clues are added.",
 "toast": "New lead unlocked in Case Notebook"
 }
 ],
