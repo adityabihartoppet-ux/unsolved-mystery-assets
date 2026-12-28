@@ -10,6 +10,21 @@
 "base/v1.0.0/map.glb"
 ]
 },
+  {
+  "id": "clue_rc_gear",
+  "file": "props/rc_gear.glb",
+  "chapter": 1,
+  "type": "pickup",
+  "label": "Broken RC Gear",
+  "pos": { "x": 42.5, "y": 0.05, "z": -41.0 },
+  "rotY": 0.4,
+  "scale": 1.0,
+  "autoGround": true,
+  "maxDistance": 3.5,
+  "itemType": "clue",
+  "description": "A small plastic gear found near the field.",
+  "content": "Broken internal gear from a remote-control car."
+},
 "models": {
 "map": {
 "autoFit": false,
