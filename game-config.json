@@ -4,34 +4,11 @@
 "wasmModule": null,
 "baseModels": {
 "version": "2.0.0",
-"sizeMB": 25.6,
+"sizeMB": 20,
 "files": [
 "base/v1.0.0/character.glb",
 "base/v1.0.0/map.glb"
 ]
-},
-  "ambient": {
-  "npcs": [
-    "ambient/npc1.glb",
-  ],
-  "cars": [
-    "ambient/car1.glb",
-  ]
-},
-  {
-  "id": "clue_rc_gear",
-  "file": "props/rc_gear.glb",
-  "chapter": 1,
-  "type": "pickup",
-  "label": "Broken RC Gear",
-  "pos": { "x": 42.5, "y": 0.05, "z": -41.0 },
-  "rotY": 0.4,
-  "scale": 1.0,
-  "autoGround": true,
-  "maxDistance": 3.5,
-  "itemType": "clue",
-  "description": "A small plastic gear found near the field.",
-  "content": "Broken internal gear from a remote-control car."
 },
 "models": {
 "map": {
@@ -56,11 +33,12 @@
 "crouchSpeed": 1.8,
 "jumpForce": 6.8,
 "gravity": 18.5,
-"cameraDistance": 4.6,
-"cameraStandHeight": 1.95,
-"cameraCrouchHeight": 1.35,
-"cameraMargin": 0.28,
-"cameraMinDistance": 0.22,
+"cameraDistance": 3.0,
+"cameraStandHeight": 1.56,
+"cameraCrouchHeight": 1.08,
+"cameraShoulderOffset": 0.34,
+"cameraMargin": 0.22,
+"cameraMinDistance": 0.18,
 "startSeated": false,
 "spawn": { "x": 0, "y": 0.05, "z": 0 },
 "rotation": { "x": 0, "y": 3.1416, "z": 0 }
